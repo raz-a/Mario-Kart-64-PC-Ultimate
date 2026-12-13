@@ -4758,15 +4758,22 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     const s32 columns = count > 8 ? 2 : 1;
     const s32 rowsPerColumn = (count + columns - 1) / columns;
     const f32 scale = columns == 2 ? 0.43f : 0.65f;
+    // A failed challenge drops the banner two lines below the title slot; the subtitle
+    // takes the title's place and the table tightens so the rows keep their last line.
+    const s32 failed = challengeState == 2;
+    const s32 subtitleY = failed ? 24 : 39;
+    const s32 headerY = failed ? 69 : 55;
+    const s32 firstRowY = failed ? 85 : 71;
+    const s32 rowSpacing = failed ? 13 : 15;
     bool estimated = false;
     char text[64];
     // Use the native ranking typography and full-screen shading over the
     // winning human's camera, rather than a desktop window over split screens.
     gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 319, 239, 0, 0, 0, 130);
     if (challengeState == 2) {
-        // A failed challenge shows a rainbow banner in place of the title.
+        // A failed challenge shows a rainbow banner two lines below the title slot.
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
-        print_text1_center_mode_1(160, 24, "TOO BAD! BACK TO LUGS!", 0, 0.7f, 0.7f);
+        print_text1_center_mode_1(160, 54, "TOO BAD! BACK TO LUGS!", 0, 0.7f, 0.7f);
     } else {
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
         print_text1_center_mode_1(160, 24, standings ? (cupComplete ? "FINAL DRIVER'S POINTS" : "driver's points") :
@@ -4776,22 +4783,22 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     if (mode == 0) {
         snprintf(text, sizeof(text), "%s   %s   ROUND %d OF %d", cupName,
                  D_800E76CC[engineClass], round, totalRounds);
-        print_text1_center_mode_1(160, 39, text, 0, 0.4f, 0.4f);
+        print_text1_center_mode_1(160, subtitleY, text, 0, 0.4f, 0.4f);
     } else {
-        print_text1_center_mode_1(160, 39, CM_GetProps()->Name, 0, 0.45f, 0.45f);
+        print_text1_center_mode_1(160, subtitleY, CM_GetProps()->Name, 0, 0.45f, 0.45f);
     }
     for (s32 column = 0; column < columns; ++column) {
         const s32 x = columns == 2 ? 12 + column * 156 : 38;
         const s32 nameX = x + (columns == 2 ? 44 : 66);
         const s32 valueX = x + (columns == 2 ? 96 : 169);
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
-        print_text_mode_1(nameX, 55, "DRIVER", 0, scale, scale);
-        print_text_mode_1(valueX, 55, standings ? "PTS + GAIN" : mode == 1 ? "WINS" : "TIME", 0, scale, scale);
+        print_text_mode_1(nameX, headerY, "DRIVER", 0, scale, scale);
+        print_text_mode_1(valueX, headerY, standings ? "PTS + GAIN" : mode == 1 ? "WINS" : "TIME", 0, scale, scale);
         for (s32 row = 0; row < rowsPerColumn; ++row) {
             const s32 index = column * rowsPerColumn + row;
             if (index >= count) break;
             const ExpandedRaceResultRow* result = &rows[index];
-            const s32 y = 71 + row * 15;
+            const s32 y = firstRowY + row * rowSpacing;
             set_text_color(result->player < humans ? gGlobalTimer % 3 : TEXT_YELLOW);
             snprintf(text, sizeof(text), "%d.", result->place);
             func_800939C8(x, y, text, -2, scale, scale);
