@@ -263,8 +263,13 @@ void select_framebuffer(void) {
 }
 
 void func_802A4300(void) {
-    // The local lobby draws a border around each of its own viewports.
-    if (LocalMP_IsActive()) return;
+    // The local lobby draws a border around each of its own viewports, apart from
+    // two side-by-side players, who keep the native centre divider.
+    if (LocalMP_IsActive() &&
+        !(gActiveScreenMode == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL && LocalMP_Count() == 2 &&
+          MultiplayerOptions_DisplayCount() == 1 && !LocalMP_RaceResultsOpen() && !LocalMP_BattleResultsOpen())) {
+        return;
+    }
 
     if (gActiveScreenMode == SCREEN_MODE_1P) {
         return;
