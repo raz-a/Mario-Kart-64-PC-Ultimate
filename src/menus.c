@@ -1898,6 +1898,9 @@ void course_select_menu_act(struct Controller* controller, u16 controllerIdx) {
                     return;
                 }
                 if ((btnAndStick & A_BUTTON) != 0) {
+                    if (gModeSelection == GRAND_PRIX) {
+                        GrandPrix_BeginVanillaSession();
+                    }
                     func_8009E1C0();
                     func_800CA330(0x19);
                     play_sound2(SOUND_MENU_OK_CLICKED);
@@ -2064,6 +2067,7 @@ void load_menu_states(s32 menuSelection) {
         case 3:
         case COURSE_SELECT_MENU: {
             GrandPrix_SetNativeAllCupsSelected(false);
+            GrandPrix_EndVanillaSession();
             if (gModeSelection == BATTLE) {
                 CM_SetCup(GetBattleCup());
                 // gCupSelection = BATTLE_CUP;

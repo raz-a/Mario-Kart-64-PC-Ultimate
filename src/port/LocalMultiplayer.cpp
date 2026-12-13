@@ -1845,10 +1845,14 @@ extern "C" void LocalMP_ResetRace(void) {
     LocalMP_ResetAfk();
     const bool sixteenRace = gModeSelection != BATTLE && MultiplayerOptions_SixteenEnabled();
     const bool sharedSmallLayout = MultiplayerOptions_EightEnabled() && gPlayerCount >= 2 && gPlayerCount <= 4;
-    // The All Cups and challenge rules live in this GP session, so those native GPs always use it.
+    // An 8-racer native GP keeps the vanilla race, finish and results flow, including
+    // its All Cups and challenge rules. Other native GPs use this session for those rules.
+    const bool vanillaGrandPrix = gModeSelection == GRAND_PRIX && !sixteenRace && gPlayerCount <= 4 &&
+        (gPlayerCount <= 2 || MultiplayerOptions_BotsEnabled());
     const bool grandPrixRules = gModeSelection == GRAND_PRIX &&
         (GrandPrix_ChallengeEnabled() || GrandPrix_NativeAllCupsSelected());
-    if (!active && gGamestate == RACING && !gDemoMode && (sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
+    if (!active && gGamestate == RACING && !gDemoMode && !vanillaGrandPrix &&
+        (sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
         grandPrixRules ||
         (gModeSelection == GRAND_PRIX && (gPlayerCount == 3 || gPlayerCount == 4) &&
          MultiplayerOptions_EightEnabled() && !MultiplayerOptions_BotsEnabled()))) {

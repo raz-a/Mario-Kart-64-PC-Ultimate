@@ -28,6 +28,7 @@ Follow [Ricky Gameplays on YouTube](https://www.youtube.com/@Ricky_Gameplays-Cab
 - Optional **two-player side-by-side** split screen (left/right instead of top/bottom) for every 2-player race.
 - Optional **All Cups Grand Prix**: an ALL CUPS entry right of the Special Cup runs all 16 original courses as one Grand Prix with one points table.
 - Optional **Grand Prix challenge mode**: after every race, human players must hold the top places (any order) or the Grand Prix stops with Retry (from race 1) or Quit.
+- Native-menu Grand Prix races with 8 racers (1–4 humans) keep the vanilla finish animation, results and standings; All Cups and challenge mode work there too.
 - Optional **FPS counter**, **hold Tab to fast-forward**, and an option to hide the race standings portraits.
 - Adjustable **minimap size and transparency**, including player markers, with a separate shared map on each selected monitor.
 - Expanded results, standings, 9th–16th place graphics and Grand Prix ceremonies.

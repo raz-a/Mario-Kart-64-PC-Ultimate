@@ -12105,7 +12105,7 @@ void func_800AC458(MenuItem* arg0) {
             if (arg0->param1 <= 0) {
                 arg0->state = 0x0000000A;
                 arg0->param1 = 0;
-                if (gCourseIndexInCup == 3) {
+                if (gCourseIndexInCup == 3 && !GrandPrix_VanillaAllCups()) {
                     for (var_a1 = 0; var_a1 < 8; var_a1++) {
                         if (gGetPlayerByCharacterId[gCharacterIdByGPOverallRank[var_a1]] < gPlayerCount) {
                             func_800B536C(var_a1);

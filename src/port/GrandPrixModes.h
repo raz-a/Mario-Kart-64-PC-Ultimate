@@ -20,6 +20,17 @@ int GrandPrix_NativeAllCupsSelected(void);
 void GrandPrix_SetNativeAllCupsSelected(int selected);
 int GrandPrix_ConsumeNativeAllCups(void);
 
+// Rules for an 8-racer native Grand Prix played through the vanilla race and results flow.
+void GrandPrix_BeginVanillaSession(void);
+void GrandPrix_EndVanillaSession(void);
+int GrandPrix_VanillaAllCups(void);
+int GrandPrix_VanillaChallenge(void);
+int GrandPrix_VanillaChallengeMet(void);
+// Moves an All Cups GP to the next cup after its fourth race; returns 0 after the last cup.
+int GrandPrix_AdvanceVanillaAllCups(void);
+// Rewinds a challenge GP to its first race with cleared points; returns 0 when not in one.
+int GrandPrix_RestartVanillaChallenge(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,4 +1,5 @@
 #include "port/LocalMultiplayer.h"
+#include "port/GrandPrixModes.h"
 #include <libultraship.h>
 #include <stdio.h>
 #include <macros.h>
@@ -150,7 +151,12 @@ void set_next_course(void) {
 
     if (D_80150120) {
         if (GetCupCursorPosition() == GetCupSize() - 1) { // CUP_COURSE_FOUR) {
-            gGotoMode = ENDING;
+            if (GrandPrix_AdvanceVanillaAllCups()) {
+                D_800DC544++;
+                gGotoMode = RACING;
+            } else {
+                gGotoMode = ENDING;
+            }
         } else {
             D_800DC544++;
             SetCupCursorPosition(GetCupCursorPosition() + 1);
@@ -1054,6 +1060,10 @@ void func_8028FCBC(void) {
             } else {
                 switch (gModeSelection) {
                     case GRAND_PRIX:
+                        // A failed challenge uses the vanilla "did not qualify" Retry/Quit flow.
+                        if (GrandPrix_VanillaChallenge() && !GrandPrix_VanillaChallengeMet()) {
+                            D_80150120 = 0;
+                        }
                         if (D_80150120 != 0) {
                             func_8028E678();
                         } else if (gScreenModeSelection == SCREEN_MODE_1P) {
@@ -1124,6 +1134,8 @@ void func_802903B0(void) {
     gQuitToMenuTransitionCounter = 5;
     gGotoMode = RACING;
     gTourComplete = false;
+    // A challenge Grand Prix always restarts from its first race.
+    GrandPrix_RestartVanillaChallenge();
     // Stop when retrying
     if(HMAS_IsPlaying(HMAS_MUSIC)) {
         HMAS_Stop(HMAS_MUSIC);
