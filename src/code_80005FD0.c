@@ -5387,6 +5387,10 @@ f32 func_80014EE4(f32 arg0, s32 arg1) {
     f64 temp_f2;
 
     temp_f0 = D_80164498[arg1];
+    // A side-by-side half is narrow, so widen both C-up camera modes there.
+    if ((gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL) && (arg1 < 2)) {
+        temp_f0 += 25.0f;
+    }
     switch (D_80164678[arg1]) { /* irregular */
         default:
             arg0 = 40.0f;
