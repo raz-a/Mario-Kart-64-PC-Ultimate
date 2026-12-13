@@ -930,9 +930,10 @@ void use_poop_item(Player* player) {
 
     poop_item_clear(player - gPlayerOne);
     play_poop_fart();
+    // Everyone spins out, including the racer who used it.
     for (index = 0; index < LocalMP_RacerCount(); index++) {
         otherPlayer = &gPlayers[index];
-        if ((player != otherPlayer) && (otherPlayer->type & PLAYER_EXISTS)) {
+        if (otherPlayer->type & PLAYER_EXISTS) {
             otherPlayer->triggers |= SPINOUT_TRIGGER;
         }
     }
