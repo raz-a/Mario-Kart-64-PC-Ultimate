@@ -1635,8 +1635,17 @@ void render_texture_rectangle_wide(s32 x, s32 y, s32 width, s32 height, s32 arg4
                                         (arg5 << 5), 4 << 10, 1 << 10);
                 break;
             case SCREEN_MODE_2P_SPLITSCREEN_VERTICAL:
-                gSPTextureRectangle(gDisplayListHead++, xl << 2, yl, xh << 2, yh2, G_TX_RENDERTILE, arg4 << 5,
-                                    (arg5 << 5), 1 << 10, 1 << 10);
+                // Anchor each half's pieces to its own window edge, moving the whole
+                // rectangle so copy-mode texels are not stretched across the margin.
+                if ((xl - (width / 2)) < (SCREEN_WIDTH / 2)) {
+                    coordX = (s32) OTRGetDimensionFromLeftEdge(xl) << 2;
+                    coordX2 = (s32) OTRGetDimensionFromLeftEdge(xh) << 2;
+                } else {
+                    coordX = (s32) OTRGetDimensionFromRightEdge(xl) << 2;
+                    coordX2 = (s32) OTRGetDimensionFromRightEdge(xh) << 2;
+                }
+                gSPWideTextureRectangle(gDisplayListHead++, coordX, yl, coordX2, yh, G_TX_RENDERTILE, arg4 << 5,
+                                        (arg5 << 5), 4 << 10, 1 << 10);
                 break;
         }
         // OTRGetDimensionFromLeftEdge
@@ -2461,6 +2470,22 @@ static s32 race_place_green(s32 rank) {
     return D_800E55F8[rank < 8 ? rank : 7];
 }
 
+static void draw_player_place(s32 playerId, s32 green, u8* texture) {
+    const s32 x = playerHUD[playerId].rankX + playerHUD[playerId].slideRankX;
+    const s32 y = playerHUD[playerId].rankY + playerHUD[playerId].slideRankY;
+    if (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL && playerId == PLAYER_TWO) {
+        // Player two's view starts at the centre divider, so keep the place beside it
+        // instead of pinning it to the widescreen window's right edge.
+        func_80042330_unchanged(x, y, 0U, playerHUD[playerId].rankScaling);
+        gSPDisplayList(gDisplayListHead++, D_0D007A60);
+        func_8004B414(0x000000FF, green, 0, 0x000000FF);
+        func_80049970(texture, D_0D0068F0, 0x00000080, 0x00000040, 0x00000080, 0x00000040);
+        return;
+    }
+    func_8004A384(x, y, 0U, playerHUD[playerId].rankScaling, 0x000000FF, green, 0, 0x000000FF, texture, D_0D0068F0,
+                  0x00000080, 0x00000040, 0x00000080, 0x00000040);
+}
+
 void func_8004E800(s32 playerId) {
     const s32 rank = gGPCurrentRaceRankByPlayerId[playerId];
     if (rank < 0 || rank >= NUM_RACERS) return;
@@ -2469,17 +2494,9 @@ void func_8004E800(s32 playerId) {
         if (playerHUD[playerId].lapCount != 3) {
             s32 displayRank = D_8018CF98[playerId];
             if (displayRank < 0 || displayRank >= NUM_RACERS) displayRank = rank;
-            func_8004A384(playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
-                          playerHUD[playerId].rankY + playerHUD[playerId].slideRankY, 0U,
-                          playerHUD[playerId].rankScaling, 0x000000FF, race_place_green(displayRank), 0, 0x000000FF,
-                          (u8*) race_place_texture(displayRank), D_0D0068F0, 0x00000080, 0x00000040,
-                          0x00000080, 0x00000040);
+            draw_player_place(playerId, race_place_green(displayRank), (u8*) race_place_texture(displayRank));
         } else {
-            func_8004A384(playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
-                          playerHUD[playerId].rankY + playerHUD[playerId].slideRankY, 0U,
-                          playerHUD[playerId].rankScaling, 0x000000FF, D_800E55F8[D_80165594], 0, 0x000000FF,
-                          (u8*) race_place_texture(rank), D_0D0068F0,
-                          0x00000080, 0x00000040, 0x00000080, 0x00000040);
+            draw_player_place(playerId, D_800E55F8[D_80165594], (u8*) race_place_texture(rank));
         }
     }
     FrameInterpolation_RecordCloseChild();
