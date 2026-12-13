@@ -12,6 +12,7 @@
 #include "ResolutionEditor.h"
 #include "port/LocalMultiplayer.h"
 #include "port/MultiplayerDisplays.h"
+#include "port/GrandPrixModes.h"
 
 #include "engine/tracks/Track.h"
 #include "engine/tracks/KalimariDesert.h"
@@ -410,6 +411,11 @@ void PortMenu::AddMultiplayer() {
     AddWidget(path, "Apply screen layout", WIDGET_BUTTON)
         .Callback([](WidgetInfo&) { MultiplayerDisplays_Refresh(); })
         .Options(ButtonOptions().Tooltip("Re-detect connected displays and apply the selected layout during a race."));
+    AddWidget(path, "Two players side by side", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_TWO_PLAYER_SIDE_BY_SIDE)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Split two-player races into left and right halves instead of top and bottom. "
+            "Applies to Grand Prix, VS and Battle from the next race, and is saved."));
     AddWidget(path, "Enable bots in 3+ players", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_MULTIPLAYER_BOTS)
         .PreFunc(outsideRace)

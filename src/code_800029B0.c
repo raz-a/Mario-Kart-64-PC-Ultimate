@@ -1,4 +1,5 @@
 #include "port/LocalMultiplayer.h"
+#include "port/GrandPrixModes.h"
 #include <libultraship.h>
 #include <macros.h>
 #include <mk64.h>
@@ -209,6 +210,12 @@ void setup_race(void) {
         if (gMenuSelection != START_MENU) {
             TrackBrowser_SetTrackFromCup();
         }
+    }
+    // Apply the saved 2P layout to every two-player race; the debug menu keeps its explicit choice.
+    if (!gDemoMode && !gEnableDebugMode &&
+        (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL ||
+         gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL)) {
+        gScreenModeSelection = MultiplayerOptions_TwoPlayerScreenMode();
     }
     gActiveScreenMode = gScreenModeSelection;
     if (CM_GetTrack() != gCurrentlyLoadedTrackAddr) {
