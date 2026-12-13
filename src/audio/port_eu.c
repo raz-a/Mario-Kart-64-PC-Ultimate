@@ -240,6 +240,14 @@ void eu_process_audio_cmd(struct EuAudioCmd* cmd) {
         case 0xF3:
             func_800BB388(cmd->u.s.bankId, cmd->u.s.arg2, cmd->u.s.arg3);
             break;
+
+        // Mute (non-zero) or unmute a single sequence player.
+        case 0xF4:
+            if (cmd->u.s.bankId < 4) {
+                gSequencePlayers[cmd->u.s.bankId].muted = cmd->u2.as_s32 != 0;
+                gSequencePlayers[cmd->u.s.bankId].recalculateVolume = true;
+            }
+            break;
     }
 }
 

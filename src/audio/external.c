@@ -21,6 +21,9 @@
 #include "objects.h"
 #include "main.h"
 #include "port/LocalMultiplayer.h"
+#include "port/GrandPrixModes.h"
+
+extern s8 gPlayerCount;
 
 static bool sExpandedItemSpinPlaying = false;
 static bool sWasDrivingAudioScene = false;
@@ -2578,19 +2581,25 @@ void func_800C76C0(u8 playerId) {
             func_800C5578(&D_800E9F7C[playerId].pos, D_800E9E94[playerId]);
             D_800E9E74[playerId] = 0;
             switch (gModeSelection) { /* irregular */
-                case GRAND_PRIX:
+                case GRAND_PRIX: {
+                    s32 finishRank = gPlayers[playerId].currentRank;
+                    // A missed challenge plays the 5th-8th finish and losing results music.
+                    const bool challengeLoss = GrandPrix_VanillaChallenge() && finishRank >= (s32) gPlayerCount;
+                    if (challengeLoss) {
+                        finishRank = 4;
+                    }
                     D_800EA0EC[playerId] = 2;
                     func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0xF1, 0x03));
                     if (D_800EA1C0 == 0) {
                         func_800C3448(0x100100FF);
                         func_800C3448(0x110100FF);
                         func_800C5278(5U);
-                        if (gPlayers[playerId].currentRank == 0) {
+                        if (finishRank == 0) {
                             func_800C97C4(playerId);
                             D_800EA0F0 = 2;
                             func_800C9A88(playerId);
                             play_sequences(MUSIC_SEQ_FINISH_1ST_PLACE, MUSIC_SEQ_WINNING_RESULTS);
-                        } else if (gPlayers[playerId].currentRank < 4) {
+                        } else if (finishRank < 4) {
                             func_800C97C4(playerId);
                             D_800EA0F0 = 2;
                             func_800C9A88(playerId);
@@ -2602,14 +2611,14 @@ void func_800C76C0(u8 playerId) {
                     } else {
                         D_800EA0EC[playerId] = 2;
                         func_800C9060(playerId, 0x1900F103U);
-                        if (gPlayers[playerId].currentRank == 0) {
+                        if (finishRank == 0) {
                             func_800C3448(0x100100FF);
                             func_800C3448(0x110100FF);
                             func_800C97C4(playerId);
                             D_800EA0F0 = 2;
                             func_800C9A88(playerId);
                             play_sequences(MUSIC_SEQ_FINISH_1ST_PLACE, MUSIC_SEQ_WINNING_RESULTS);
-                        } else if (gPlayers[playerId].currentRank < 4) {
+                        } else if (finishRank < 4) {
                             if (D_800EA104 == 0) {
                                 func_800C3448(0x100100FF);
                                 func_800C3448(0x110100FF);
@@ -2618,7 +2627,7 @@ void func_800C76C0(u8 playerId) {
                             D_800EA0F0 = 2;
                             func_800C9A88(playerId);
                             play_sequences(MUSIC_SEQ_FINISH_2ND_4TH_PLACE, MUSIC_SEQ_WINNING_RESULTS);
-                        } else if (D_800EA104 == 0) {
+                        } else if (D_800EA104 == 0 || challengeLoss) {
                             func_800C3448(0x100100FF);
                             func_800C3448(0x110100FF);
                             func_800C3448(-0x3E9F9C00);
@@ -2629,6 +2638,7 @@ void func_800C76C0(u8 playerId) {
                         }
                     }
                     break;
+                }
                 case TIME_TRIALS:
                     func_800C3448(0x100100FF);
                     func_800C3448(0x110100FF);
@@ -3448,7 +3458,30 @@ void func_800C9EF4(Vec3f arg0, u32 soundBits) {
     }
 }
 
+static s32 sPoopCamUnmuteFrames = 0;
+
+// Pausing mutes every sequence player, so briefly unmute the sound effect player
+// (not the music) to let Mario's voice clip be heard from the pause menu.
+void play_poopcam_sound(void) {
+    if (D_800EA16C != 0) {
+        func_800CBBB8(0xF4000000 | (SEQ_PLAYER_SFX << 16), 0);
+        sPoopCamUnmuteFrames = 90;
+    }
+    // Mario (character 0) "Mamma mia".
+    play_sound2(SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x03));
+}
+
+void poopcam_sound_tick(void) {
+    if (sPoopCamUnmuteFrames > 0) {
+        sPoopCamUnmuteFrames--;
+        if (sPoopCamUnmuteFrames == 0 && D_800EA16C != 0) {
+            func_800CBBB8(0xF4000000 | (SEQ_PLAYER_SFX << 16), 1);
+        }
+    }
+}
+
 void func_800C9F90(u8 arg0) {
+    sPoopCamUnmuteFrames = 0;
     if(HMAS_IsPlaying(HMAS_MUSIC)) {
         HMAS_SetVolume(HMAS_MUSIC, arg0 == 1 ? 0.15f : 0.9f);
     }
