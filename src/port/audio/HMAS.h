@@ -108,6 +108,8 @@ void HMAS_SetVolume(enum HMAS_ChannelId channel, float volume);
 void HMAS_SetPause(enum HMAS_ChannelId channel, bool pause);
 void HMAS_AddEffect(enum HMAS_ChannelId channel, enum HMAS_EffectType type, enum HMAS_EffectTransition transition, uint32_t frames, float target);
 bool HMAS_IsIDRegistered(HMAS_AudioId id);
+// Registers an encoded sound (e.g. WAV) held in memory that must outlive the registration.
+void HMAS_RegisterSoundFromMemory(HMAS_AudioId id, uint8_t* data, uint32_t size);
 
 #ifdef __cplusplus
 }

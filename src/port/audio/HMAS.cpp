@@ -266,3 +266,7 @@ extern "C" void HMAS_AddEffect(HMAS_ChannelId channelId, HMAS_EffectType type, H
 extern "C" bool HMAS_IsIDRegistered(HMAS_AudioId id) {
     return GameEngine::Instance->gHMAS->IsIDRegistered(id);
 }
+
+extern "C" void HMAS_RegisterSoundFromMemory(HMAS_AudioId id, uint8_t* data, uint32_t size) {
+    GameEngine::Instance->gHMAS->RegisterSound(id, data, size);
+}

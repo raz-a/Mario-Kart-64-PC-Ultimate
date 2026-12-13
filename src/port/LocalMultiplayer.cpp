@@ -1688,8 +1688,10 @@ extern "C" void LocalMP_DrawGameMenu(void) {
         ClampCourseSelection();
         draw_expanded_course_select(selectedCup, coursePreviewTrack, mode, courseField, engineClass);
         if (MenuAllCups()) draw_all_cups_overlay(courseField == 0);
-        else if (mode == 0 && courseField == 0 && GrandPrix_AllCupsEnabled() && selectedCup == AllCupsCupCount() - 1)
-            NativeText(160, 107, "RIGHT: ALL CUPS", TEXT_YELLOW, .4f);
+        else if (mode == 0 && courseField == 0 && GrandPrix_AllCupsEnabled()) {
+            draw_all_cups_arrow();
+            if (selectedCup == AllCupsCupCount() - 1) NativeText(160, 107, "RIGHT: ALL CUPS", TEXT_YELLOW, .4f);
+        }
     }
     if (gameMenuStep != GameMenuStep::Characters) NativeText(160, 234,
         gameMenuStep == GameMenuStep::Class ?
@@ -2076,7 +2078,7 @@ extern "C" void LocalMP_OnInput(void) {
             else { pauseChoice = 0; play_sound2(SOUND_MENU_GO_BACK); }
         } else if (buttons & (A_BUTTON | START_BUTTON)) {
             if (pauseChoice == 0) SetPaused(false);
-            else if (pauseChoice == 3) play_poopcam_sound();
+            else if (pauseChoice == 3) toggle_poopcam();
             else {
                 // A challenge GP retry restarts from the first race, as after a failed race.
                 request = pauseChoice == 1 ? (mode == 0 && challenge ? 10 : 3) : 4;

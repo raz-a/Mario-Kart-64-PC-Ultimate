@@ -30,6 +30,7 @@
 #include "effects.h"
 #include "code_80091440.h"
 #include "menu_items.h"
+#include "kart_dma.h"
 #include "ending/podium_ceremony_actors.h"
 #include "courses/all_course_data.h"
 #include <assets/models/ceremony_data.h>
@@ -2342,6 +2343,154 @@ void func_80078C70() {
     }
 }
 
+// PoopCam poop item. A poop is held as a banana flagged per human player, with its
+// own item window art drawn over the empty window texture.
+static s32 sPoopItemRolls[MAX_HUMAN_PLAYERS];
+static s8 sPoopItemHeld[MAX_HUMAN_PLAYERS];
+static u8 sPoopItemTexture[40 * 32];
+static u8 sPoopItemTlut[256 * 2];
+static s32 sPoopItemTextureState = 0; // 0 = not built, 1 = ready, -1 = unavailable
+
+void poop_item_reset(void) {
+    memset(sPoopItemRolls, 0, sizeof(sPoopItemRolls));
+    memset(sPoopItemHeld, 0, sizeof(sPoopItemHeld));
+}
+
+s32 poop_item_held(s32 playerId) {
+    return (playerId >= 0) && (playerId < MAX_HUMAN_PLAYERS) && sPoopItemHeld[playerId];
+}
+
+void poop_item_clear(s32 playerId) {
+    if ((playerId >= 0) && (playerId < MAX_HUMAN_PLAYERS)) {
+        sPoopItemHeld[playerId] = 0;
+    }
+}
+
+static f32 poop_ellipse(f32 x, f32 y, f32 cx, f32 cy, f32 rx, f32 ry) {
+    const f32 dx = (x - cx) / rx;
+    const f32 dy = (y - cy) / ry;
+    return dx * dx + dy * dy;
+}
+
+// Tiers from bottom to top: { cx, cy, rx, ry }.
+static const f32 sPoopTiers[4][4] = {
+    { 20.0f, 22.5f, 11.5f, 4.5f },
+    { 20.0f, 17.0f, 8.5f, 4.0f },
+    { 20.5f, 12.0f, 5.5f, 3.5f },
+    { 22.0f, 8.5f, 2.2f, 2.2f },
+};
+
+static s32 poop_inside(s32 x, s32 y) {
+    s32 tier;
+    for (tier = 0; tier < 4; tier++) {
+        if (poop_ellipse(x + 0.5f, y + 0.5f, sPoopTiers[tier][0], sPoopTiers[tier][1], sPoopTiers[tier][2],
+                         sPoopTiers[tier][3]) <= 1.0f) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void poop_item_set_color(s32 index, s32 r, s32 g, s32 b) {
+    const u16 color = ((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | 1;
+    sPoopItemTlut[index * 2] = color >> 8;
+    sPoopItemTlut[index * 2 + 1] = color & 0xFF;
+}
+
+static void poop_item_build_texture(void) {
+    enum { OUTLINE, BASE, LIGHT, SHINE, WHITE, BLACK, COLOR_COUNT };
+    const u8* texture;
+    const u8* tlut;
+    u8 used[256] = { 0 };
+    s32 colors[COLOR_COUNT];
+    s32 found = 0;
+    s32 i;
+    s32 x;
+    s32 y;
+
+    if (sPoopItemTextureState != 0) {
+        return;
+    }
+    sPoopItemTextureState = -1;
+    texture = (const u8*) LOAD_ASSET(common_texture_item_window_none);
+    tlut = (const u8*) LOAD_ASSET(common_tlut_item_window_none);
+    if ((texture == NULL) || (tlut == NULL) ||
+        (ResourceGetTexSizeByName((const char*) common_texture_item_window_none) < sizeof(sPoopItemTexture)) ||
+        (ResourceGetTexSizeByName((const char*) common_tlut_item_window_none) < sizeof(sPoopItemTlut))) {
+        return;
+    }
+    memcpy(sPoopItemTexture, texture, sizeof(sPoopItemTexture));
+    memcpy(sPoopItemTlut, tlut, sizeof(sPoopItemTlut));
+
+    // Use palette entries the empty window does not reference.
+    for (i = 0; i < (s32) sizeof(sPoopItemTexture); i++) {
+        used[sPoopItemTexture[i]] = 1;
+    }
+    for (i = 255; (i >= 0) && (found < COLOR_COUNT); i--) {
+        if (!used[i]) {
+            colors[found++] = i;
+        }
+    }
+    if (found < COLOR_COUNT) {
+        return;
+    }
+    poop_item_set_color(colors[OUTLINE], 48, 24, 8);
+    poop_item_set_color(colors[BASE], 120, 70, 30);
+    poop_item_set_color(colors[LIGHT], 160, 100, 48);
+    poop_item_set_color(colors[SHINE], 215, 165, 105);
+    poop_item_set_color(colors[WHITE], 255, 255, 255);
+    poop_item_set_color(colors[BLACK], 0, 0, 0);
+
+    for (y = 0; y < 32; y++) {
+        for (x = 0; x < 40; x++) {
+            s32 color;
+            s32 tier;
+            if (!poop_inside(x, y)) {
+                continue;
+            }
+            if (!poop_inside(x - 1, y) || !poop_inside(x + 1, y) || !poop_inside(x, y - 1) ||
+                !poop_inside(x, y + 1)) {
+                color = OUTLINE;
+            } else {
+                // Shade by the topmost tier covering the pixel; its lower rim separates it
+                // from the tier below.
+                for (tier = 3; tier > 0; tier--) {
+                    if (poop_ellipse(x + 0.5f, y + 0.5f, sPoopTiers[tier][0], sPoopTiers[tier][1],
+                                     sPoopTiers[tier][2], sPoopTiers[tier][3]) <= 1.0f) {
+                        break;
+                    }
+                }
+                {
+                    const f32 dx = (x + 0.5f - sPoopTiers[tier][0]) / sPoopTiers[tier][2];
+                    const f32 dy = (y + 0.5f - sPoopTiers[tier][1]) / sPoopTiers[tier][3];
+                    const f32 rim = dx * dx + dy * dy;
+                    if ((rim > 0.7f) && (dy > 0.3f) && (tier > 0)) {
+                        color = OUTLINE;
+                    } else if (dx + dy < -0.9f) {
+                        color = SHINE;
+                    } else if (dx + dy < -0.2f) {
+                        color = LIGHT;
+                    } else {
+                        color = BASE;
+                    }
+                }
+            }
+            sPoopItemTexture[y * 40 + x] = colors[color];
+        }
+    }
+    // A face on the middle tier.
+    for (y = 15; y <= 17; y++) {
+        sPoopItemTexture[y * 40 + 16] = sPoopItemTexture[y * 40 + 17] = colors[WHITE];
+        sPoopItemTexture[y * 40 + 22] = sPoopItemTexture[y * 40 + 23] = colors[WHITE];
+    }
+    sPoopItemTexture[16 * 40 + 17] = sPoopItemTexture[16 * 40 + 23] = colors[BLACK];
+    sPoopItemTexture[19 * 40 + 17] = sPoopItemTexture[19 * 40 + 23] = colors[BLACK];
+    for (x = 18; x <= 22; x++) {
+        sPoopItemTexture[20 * 40 + x] = colors[BLACK];
+    }
+    sPoopItemTextureState = 1;
+}
+
 void func_8007ABFC(s32 playerId, s32 itemId) {
     s32 itemWindow;
 
@@ -2396,9 +2545,21 @@ s16 func_8007AFB0(s32 objectIndex, s32 playerId) {
         play_sound2(SOUND_MENU_FILE_NOT_FOUND);
     }
 
-    if (playerHUD[playerId].itemOverride != 0) {
+    const s32 overridden = playerHUD[playerId].itemOverride != 0;
+    if (overridden) {
         randomItem = (s16) playerHUD[playerId].itemOverride;
         playerHUD[playerId].itemOverride = 0;
+    }
+
+    // In PoopCam mode every third random item a human rolls is a poop; guaranteed
+    // items (such as the balloon's spiny shell) are kept.
+    if ((playerId >= 0) && (playerId < MAX_HUMAN_PLAYERS)) {
+        sPoopItemHeld[playerId] = 0;
+        if (!overridden && poopcam_is_active() && ((++sPoopItemRolls[playerId] % 3) == 0)) {
+            poop_item_build_texture();
+            randomItem = ITEM_BANANA;
+            sPoopItemHeld[playerId] = 1;
+        }
     }
 
     func_800729B4(objectIndex, (s32) randomItem);
@@ -2691,6 +2852,10 @@ void func_8007B34C(s32 playerId) {
     }
     object->activeTLUT = gItemWindowTLUTs[object->textureListIndex];
     object->activeTexture = gItemWindowTextures[object->textureListIndex];
+    if (poop_item_held(playerId) && (object->textureListIndex == ITEM_BANANA) && (sPoopItemTextureState == 1)) {
+        object->activeTLUT = (const char*) sPoopItemTlut;
+        object->activeTexture = (const char*) sPoopItemTexture;
+    }
     sp38->currentItemCopy = object->type;
 }
 

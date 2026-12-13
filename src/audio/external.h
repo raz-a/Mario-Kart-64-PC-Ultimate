@@ -293,7 +293,8 @@ void func_800C9D0C(u8);
 void func_800C9D80(Vec3f, Vec3f, u32);
 void func_800C9EF4(Vec3f, u32);
 void func_800C9F90(u8);
-void play_poopcam_sound(void);
+void toggle_poopcam(void);
+void play_poop_fart(void);
 void poopcam_sound_tick(void);
 
 void func_800CA008(u8, u8);

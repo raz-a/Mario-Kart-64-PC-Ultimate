@@ -14,6 +14,8 @@
 #include <assets/textures/karts/wario_kart.h>
 #include <assets/textures/karts/donkeykong_kart.h>
 #include "render_player.h"
+#include "menu_items.h"
+#include "update_objects.h"
 
 // Seemingly the largest compressed size for a frame for a given character
 // They seem slightly oversized too, either an alignemnt or safety thing
@@ -671,9 +673,16 @@ void gfx_texture_cache_clear(void);
 static s32 sPoopCamActive = 0;
 static s32 sPoopCamRequested = 0;
 
-// PoopCam turns Mario's and Luigi's caps and karts brown until the next course select.
+// PoopCam mode turns Mario's and Luigi's caps and karts brown and adds the poop item,
+// until it is toggled off or the next course select.
 void poopcam_set_active(s32 active) {
     sPoopCamRequested = active != 0;
+    gTextPauseButton[POOPCAM] = sPoopCamRequested ? "POOPCAM ON" : "POOPCAM";
+    poop_item_reset();
+}
+
+s32 poopcam_is_active(void) {
+    return sPoopCamRequested;
 }
 
 // Kart textures are cached per palette address, not contents. Switch colors at the

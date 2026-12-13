@@ -2617,9 +2617,14 @@ void func_80094A64(UNUSED struct GfxPool* pool) {
                 gModeSelection == GRAND_PRIX && GrandPrix_AllCupsEnabled()) {
                 if (GrandPrix_NativeAllCupsSelected()) {
                     draw_all_cups_overlay(gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP);
-                } else if (gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP && GetCupIndex() == ALL_CUPS_CUP_COUNT - 1) {
-                    set_text_color(TEXT_YELLOW);
-                    print_text1_center_mode_1(160, 107, "RIGHT: ALL CUPS", 0, 0.4f, 0.4f);
+                } else {
+                    if (gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP) {
+                        draw_all_cups_arrow();
+                    }
+                    if (gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP && GetCupIndex() == ALL_CUPS_CUP_COUNT - 1) {
+                        set_text_color(TEXT_YELLOW);
+                        print_text1_center_mode_1(160, 107, "RIGHT: ALL CUPS", 0, 0.4f, 0.4f);
+                    }
                 }
             }
             break;
@@ -4758,9 +4763,17 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     // Use the native ranking typography and full-screen shading over the
     // winning human's camera, rather than a desktop window over split screens.
     gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 319, 239, 0, 0, 0, 130);
-    set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
-    print_text1_center_mode_1(160, 24, standings ? (cupComplete ? "FINAL DRIVER'S POINTS" : "driver's points") :
-        mode == 1 ? D_800E7778[0] : "race ranking", 0, 0.8f, 0.8f);
+    if (challengeState == 2) {
+        // A failed challenge flashes a rainbow banner in place of the title.
+        if ((gGlobalTimer / 10) % 4 != 3) {
+            set_text_color(gGlobalTimer % 3);
+            print_text1_center_mode_1(160, 24, "TOO BAD, BACK TO LUGS!", 0, 0.7f, 0.7f);
+        }
+    } else {
+        set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
+        print_text1_center_mode_1(160, 24, standings ? (cupComplete ? "FINAL DRIVER'S POINTS" : "driver's points") :
+            mode == 1 ? D_800E7778[0] : "race ranking", 0, 0.8f, 0.8f);
+    }
     set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
     if (mode == 0) {
         snprintf(text, sizeof(text), "%s   %s   ROUND %d OF %d", cupName,
@@ -5023,6 +5036,19 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
         const s32 x = D_02004E80[0].dX, y = D_02004E80[0].dY;
         gDisplayListHead = draw_flash_select_case_slow(gDisplayListHead, x, y, x + 30, y + 18);
         gDisplayListHead = render_menu_textures(gDisplayListHead, D_02004E80, 0, 0);
+    }
+}
+
+void draw_all_cups_arrow(void) {
+    // A right-pointing arrow beside the Special Cup shows that ALL CUPS lies past it.
+    const s32 nudge = (gGlobalTimer >> 3) & 1;
+    const s32 left = D_800E7148[ALL_CUPS_CUP_COUNT - 1].column + 68 + nudge;
+    const s32 centerY = D_800E7148[ALL_CUPS_CUP_COUNT - 1].row + 20;
+    s32 dy;
+    for (dy = -8; dy <= 6; dy += 2) {
+        const s32 width = 8 - ((dy < 0 ? -dy : dy) + 1) / 2;
+        gDisplayListHead = draw_box_fill(gDisplayListHead, left, centerY + dy, left + width, centerY + dy + 1, 255,
+                                         220, 0, 255);
     }
 }
 
@@ -9315,6 +9341,11 @@ void func_800A6154(MenuItem* arg0) {
         sp6C.row = (arg0->state * 0x14) - 0x4E;
         pause_menu_item_box_cursor(arg0, &sp6C);
     }
+    if (GrandPrix_VanillaChallenge() && ((gGlobalTimer / 10) % 4 != 3)) {
+        // Missing the challenge lands here; flash a rainbow banner at the top.
+        set_text_color(gGlobalTimer % 3);
+        print_text1_center_mode_1(160, 60, "TOO BAD, BACK TO LUGS!", 0, 0.8f, 0.8f);
+    }
     if (arg0->param2 > 0) {
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x0000013F, arg0->param2);
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param2, 0x0000013F, 0x000000EF);
@@ -12828,7 +12859,7 @@ void func_800ADF48(MenuItem* arg0) {
                             func_8028DF38();
                             func_800C9F90(0U);
                         } else if ((gModeSelection != BATTLE) && (arg0->state == D_800F0B54[gModeSelection])) {
-                            play_poopcam_sound();
+                            toggle_poopcam();
                         } else {
                             func_8009DFE0(30);
                             play_sound2(SOUND_ACTION_CONTINUE_UNKNOWN);
