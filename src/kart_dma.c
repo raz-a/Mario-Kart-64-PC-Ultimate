@@ -666,10 +666,56 @@ void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s
     }
 }
 
+void gfx_texture_cache_clear(void);
+
+static s32 sPoopCamActive = 0;
+static s32 sPoopCamRequested = 0;
+
+// PoopCam turns Mario's and Luigi's caps and karts brown until the next course select.
+void poopcam_set_active(s32 active) {
+    sPoopCamRequested = active != 0;
+}
+
+// Kart textures are cached per palette address, not contents. Switch colors at the
+// first palette load of a frame, after the previous frame's display list has been
+// drawn, so no texture gets cached with the old colors under a recolored palette.
+static void poopcam_apply_request(void) {
+    if (sPoopCamActive != sPoopCamRequested) {
+        sPoopCamActive = sPoopCamRequested;
+        gfx_texture_cache_clear();
+    }
+}
+
+// Recolor Mario's red or Luigi's green palette entries (big-endian RGBA5551) to brown,
+// keeping each entry's brightness so the shading survives.
+static void poopcam_brown_palette(u8* palette, size_t size, s32 characterId) {
+    size_t i;
+    for (i = 0; i + 1 < size; i += 2) {
+        const u16 color = (palette[i] << 8) | palette[i + 1];
+        const s32 r = (color >> 11) & 0x1F;
+        const s32 g = (color >> 6) & 0x1F;
+        const s32 b = (color >> 1) & 0x1F;
+        s32 value;
+        u16 brown;
+        if (characterId == 0 && r >= 4 && g * 2 < r && b * 2 < r) {
+            value = r;
+        } else if (characterId == 1 && g >= 4 && r * 2 < g && b * 2 < g) {
+            value = g;
+        } else {
+            continue;
+        }
+        brown = (u16) ((((value * 20) / 31) << 11) | (((value * 11) / 31) << 6) | (((value * 4) / 31) << 1) |
+                       (color & 1));
+        palette[i] = brown >> 8;
+        palette[i + 1] = brown & 0xFF;
+    }
+}
+
 void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
     u8* asset;
     size_t size;
     struct_D_802F1F80* temp_s0 = &gPlayerPalettesList[buffer][screenId][playerId];
+    poopcam_apply_request();
     switch (gActiveScreenMode) {
         case SCREEN_MODE_1P:
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
@@ -679,6 +725,10 @@ void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
             size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
             asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
             memcpy(&temp_s0->kart_palette[0], asset, size);
+            if (sPoopCamActive && player->characterId <= 1) {
+                poopcam_brown_palette((u8*) &temp_s0->kart_palette[0], MIN(size, sizeof(temp_s0->kart_palette)),
+                                      player->characterId);
+            }
             break;
         case SCREEN_MODE_3P_4P_SPLITSCREEN: // Code identical to above
             osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
@@ -686,6 +736,10 @@ void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
             size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
             asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
             memcpy(&temp_s0->kart_palette[0], asset, size);
+            if (sPoopCamActive && player->characterId <= 1) {
+                poopcam_brown_palette((u8*) &temp_s0->kart_palette[0], MIN(size, sizeof(temp_s0->kart_palette)),
+                                      player->characterId);
+            }
             break;
     }
 }
