@@ -14,8 +14,6 @@
 #include <assets/textures/karts/wario_kart.h>
 #include <assets/textures/karts/donkeykong_kart.h>
 #include "render_player.h"
-#include "menu_items.h"
-#include "update_objects.h"
 
 // Seemingly the largest compressed size for a frame for a given character
 // They seem slightly oversized too, either an alignemnt or safety thing
@@ -668,156 +666,10 @@ void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s
     }
 }
 
-void gfx_texture_cache_clear(void);
-
-static s32 sPoopCamActive = 0;
-static s32 sPoopCamRequested = 0;
-
-// PoopCam mode turns Mario's and Luigi's caps and karts brown and adds the poop item,
-// until it is toggled off or the next course select.
-void poopcam_set_active(s32 active) {
-    sPoopCamRequested = active != 0;
-    gTextPauseButton[POOPCAM] = sPoopCamRequested ? "POOPCAM ON" : "POOPCAM";
-    poop_item_reset();
-}
-
-s32 poopcam_is_active(void) {
-    return sPoopCamRequested;
-}
-
-// Kart textures are cached per palette address, not contents. Switch colors at the
-// first palette load of a frame, after the previous frame's display list has been
-// drawn, so no texture gets cached with the old colors under a recolored palette.
-static void poopcam_apply_request(void) {
-    if (sPoopCamActive != sPoopCamRequested) {
-        sPoopCamActive = sPoopCamRequested;
-        gfx_texture_cache_clear();
-    }
-}
-
-// Recolor Mario's red or Luigi's green palette entries (big-endian RGBA5551) to brown,
-// keeping each entry's brightness so the shading survives.
-static void poopcam_brown_palette(u8* palette, size_t size, s32 characterId) {
-    size_t i;
-    for (i = 0; i + 1 < size; i += 2) {
-        const u16 color = (palette[i] << 8) | palette[i + 1];
-        const s32 r = (color >> 11) & 0x1F;
-        const s32 g = (color >> 6) & 0x1F;
-        const s32 b = (color >> 1) & 0x1F;
-        s32 value;
-        u16 brown;
-        if (characterId == 0 && r >= 4 && g * 2 < r && b * 2 < r) {
-            value = r;
-        } else if (characterId == 1 && g >= 4 && r * 2 < g && b * 2 < g) {
-            value = g;
-        } else {
-            continue;
-        }
-        brown = (u16) ((((value * 20) / 31) << 11) | (((value * 11) / 31) << 6) | (((value * 4) / 31) << 1) |
-                       (color & 1));
-        palette[i] = brown >> 8;
-        palette[i + 1] = brown & 0xFF;
-    }
-}
-
-// Donkey Kong becomes a toilet: a 64x64 CI8 sprite drawn with palette entries 0-7,
-// which PoopCam overwrites in DK's kart palette. Index 0 stays transparent.
-enum { TOILET_CLEAR, TOILET_OUTLINE, TOILET_WHITE, TOILET_SHADE, TOILET_DARK, TOILET_WATER, TOILET_CHROME };
-static u8 sToiletTexture[64 * 64];
-static s32 sToiletTextureBuilt = 0;
-
-static s32 toilet_ellipse(s32 x, s32 y, f32 cx, f32 cy, f32 rx, f32 ry) {
-    const f32 dx = (x + 0.5f - cx) / rx;
-    const f32 dy = (y + 0.5f - cy) / ry;
-    return (dx * dx + dy * dy) <= 1.0f;
-}
-
-// Shape only (no outline), front view: tank on top, seat ring, bowl and base.
-static s32 toilet_shape(s32 x, s32 y) {
-    if (x < 0 || x >= 64 || y < 0 || y >= 64) {
-        return TOILET_CLEAR;
-    }
-    if (y >= 10 && y < 28 && x >= 17 && x < 47) {
-        return (x >= 40 && y >= 14 && y < 17) ? TOILET_CHROME : (x >= 42 ? TOILET_SHADE : TOILET_WHITE);
-    }
-    if (y >= 7 && y < 10 && x >= 15 && x < 49) {
-        return TOILET_SHADE; // Tank lid.
-    }
-    if (toilet_ellipse(x, y, 32.0f, 36.0f, 23.0f, 9.0f)) {
-        if (toilet_ellipse(x, y, 32.0f, 36.0f, 15.0f, 5.0f)) {
-            return toilet_ellipse(x, y, 32.0f, 37.0f, 11.0f, 3.5f) ? TOILET_WATER : TOILET_DARK;
-        }
-        return y > 38 ? TOILET_SHADE : TOILET_WHITE;
-    }
-    if (y >= 40 && y < 56) {
-        // Bowl narrows from the seat down to the pedestal.
-        const s32 half = 19 - ((y - 40) * 9) / 16;
-        if (x >= 32 - half && x < 32 + half) {
-            return (x >= 32 + half - 4) ? TOILET_SHADE : TOILET_WHITE;
-        }
-    }
-    if (y >= 56 && y < 63 && x >= 19 && x < 45) {
-        return y >= 61 ? TOILET_SHADE : TOILET_WHITE;
-    }
-    return TOILET_CLEAR;
-}
-
-static void build_toilet_texture(void) {
-    s32 x, y;
-    if (sToiletTextureBuilt) {
-        return;
-    }
-    for (y = 0; y < 64; y++) {
-        for (x = 0; x < 64; x++) {
-            s32 color = toilet_shape(x, y);
-            if (color == TOILET_CLEAR && (toilet_shape(x - 1, y) || toilet_shape(x + 1, y) ||
-                                          toilet_shape(x, y - 1) || toilet_shape(x, y + 1))) {
-                color = TOILET_OUTLINE;
-            }
-            sToiletTexture[y * 64 + x] = (u8) color;
-        }
-    }
-    sToiletTextureBuilt = 1;
-}
-
-static void poopcam_set_color(u8* palette, size_t size, s32 index, s32 r, s32 g, s32 b, s32 a) {
-    const u16 color = (u16) (((r >> 3) << 11) | ((g >> 3) << 6) | ((b >> 3) << 1) | (a ? 1 : 0));
-    if ((size_t) (index * 2 + 1) < size) {
-        palette[index * 2] = color >> 8;
-        palette[index * 2 + 1] = color & 0xFF;
-    }
-}
-
-static void poopcam_recolor_palette(Player* player, u8* palette, size_t size) {
-    if (!sPoopCamActive) {
-        return;
-    }
-    if (player->characterId <= 1) {
-        poopcam_brown_palette(palette, size, player->characterId);
-    } else if (player->characterId == DK) {
-        poopcam_set_color(palette, size, TOILET_CLEAR, 0, 0, 0, 0);
-        poopcam_set_color(palette, size, TOILET_OUTLINE, 40, 40, 48, 1);
-        poopcam_set_color(palette, size, TOILET_WHITE, 248, 248, 248, 1);
-        poopcam_set_color(palette, size, TOILET_SHADE, 184, 192, 200, 1);
-        poopcam_set_color(palette, size, TOILET_DARK, 120, 128, 136, 1);
-        poopcam_set_color(palette, size, TOILET_WATER, 96, 176, 232, 1);
-        poopcam_set_color(palette, size, TOILET_CHROME, 216, 216, 160, 1);
-    }
-}
-
-// Sprite to draw for a kart: Donkey Kong's frames all become the toilet in PoopCam mode.
-const char* poopcam_kart_texture(Player* player, const char* texture) {
-    if (sPoopCamActive && player->characterId == DK) {
-        build_toilet_texture();
-        return (const char*) sToiletTexture;
-    }
-    return texture;
-}
 void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
     u8* asset;
     size_t size;
     struct_D_802F1F80* temp_s0 = &gPlayerPalettesList[buffer][screenId][playerId];
-    poopcam_apply_request();
     switch (gActiveScreenMode) {
         case SCREEN_MODE_1P:
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
@@ -827,7 +679,6 @@ void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
             size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
             asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
             memcpy(&temp_s0->kart_palette[0], asset, size);
-            poopcam_recolor_palette(player, (u8*) &temp_s0->kart_palette[0], MIN(size, sizeof(temp_s0->kart_palette)));
             break;
         case SCREEN_MODE_3P_4P_SPLITSCREEN: // Code identical to above
             osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
@@ -835,7 +686,6 @@ void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
             size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
             asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
             memcpy(&temp_s0->kart_palette[0], asset, size);
-            poopcam_recolor_palette(player, (u8*) &temp_s0->kart_palette[0], MIN(size, sizeof(temp_s0->kart_palette)));
             break;
     }
 }

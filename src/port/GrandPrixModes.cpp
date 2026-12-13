@@ -10,7 +10,6 @@ extern "C" {
 #include "main.h"
 #include "menus.h"
 #include "menu_items.h"
-#include "kart_dma.h"
 }
 
 namespace {
@@ -70,7 +69,6 @@ extern "C" void GrandPrix_BeginVanillaSession(void) {
 
 extern "C" void GrandPrix_EndVanillaSession(void) {
     vanillaAllCups = vanillaChallenge = false;
-    poopcam_set_active(0);
 }
 
 extern "C" int GrandPrix_VanillaAllCups(void) {

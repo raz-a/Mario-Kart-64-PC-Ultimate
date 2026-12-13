@@ -22,7 +22,6 @@
 #include "main.h"
 #include "port/LocalMultiplayer.h"
 #include "port/GrandPrixModes.h"
-#include "kart_dma.h"
 
 extern s8 gPlayerCount;
 
@@ -3483,119 +3482,7 @@ void func_800C9EF4(Vec3f arg0, u32 soundBits) {
     }
 }
 
-static s32 sPoopCamUnmuteFrames = 0;
-
-#define POOP_FART_SOUND_ID 0x504F4F50 // 'POOP', clear of sequence IDs.
-#define POOP_FART_RATE 22050
-#define POOP_FART_SAMPLES (POOP_FART_RATE * 9 / 10)
-
-static u8 sPoopFartWav[44 + POOP_FART_SAMPLES * 2];
-
-static void poop_fart_put32(u8* out, u32 value) {
-    out[0] = value & 0xFF;
-    out[1] = (value >> 8) & 0xFF;
-    out[2] = (value >> 16) & 0xFF;
-    out[3] = (value >> 24) & 0xFF;
-}
-
-// Synthesizes the poop item's fart: a buzzy, falling low tone with flutter and noise,
-// stored as a 16-bit mono WAV for HMAS.
-static void poop_fart_build(void) {
-    const f32 twoPi = 6.2831853f;
-    u8* wav = sPoopFartWav;
-    u32 seed = 0x2545F491;
-    f32 phase = 0.0f;
-    f32 filtered = 0.0f;
-    s32 i;
-
-    memcpy(wav, "RIFF", 4);
-    poop_fart_put32(wav + 4, 36 + POOP_FART_SAMPLES * 2);
-    memcpy(wav + 8, "WAVEfmt ", 8);
-    poop_fart_put32(wav + 16, 16);
-    wav[20] = 1; // PCM
-    wav[21] = 0;
-    wav[22] = 1; // mono
-    wav[23] = 0;
-    poop_fart_put32(wav + 24, POOP_FART_RATE);
-    poop_fart_put32(wav + 28, POOP_FART_RATE * 2);
-    wav[32] = 2;
-    wav[33] = 0;
-    wav[34] = 16;
-    wav[35] = 0;
-    memcpy(wav + 36, "data", 4);
-    poop_fart_put32(wav + 40, POOP_FART_SAMPLES * 2);
-
-    for (i = 0; i < POOP_FART_SAMPLES; i++) {
-        const f32 t = (f32) i / POOP_FART_RATE;
-        const f32 progress = (f32) i / POOP_FART_SAMPLES;
-        f32 noise;
-        f32 frequency;
-        f32 flutter;
-        f32 envelope;
-        f32 value;
-        s32 sample;
-
-        seed = seed * 1664525 + 1013904223;
-        noise = ((seed >> 9) / 4194304.0f) - 1.0f;
-        frequency = 105.0f - 45.0f * progress + 14.0f * sinf(twoPi * 6.0f * t) + 6.0f * noise;
-        phase += frequency / POOP_FART_RATE;
-        if (phase >= 1.0f) {
-            phase -= 1.0f;
-        }
-        flutter = 0.55f + 0.45f * sinf(twoPi * 24.0f * t + 3.0f * sinf(twoPi * 2.5f * t));
-        envelope = (t < 0.03f ? t / 0.03f : 1.0f) * (1.0f - progress) * (1.0f - progress * 0.5f);
-        value = ((phase < 0.25f ? 1.0f : -0.35f) * 0.75f + noise * 0.25f) * flutter * envelope;
-        filtered += 0.3f * (value - filtered);
-        sample = (s32) (filtered * 30000.0f);
-        if (sample > 32767) {
-            sample = 32767;
-        } else if (sample < -32768) {
-            sample = -32768;
-        }
-        wav[44 + i * 2] = sample & 0xFF;
-        wav[45 + i * 2] = (sample >> 8) & 0xFF;
-    }
-}
-
-void play_poop_fart(void) {
-    if (!HMAS_IsIDRegistered(POOP_FART_SOUND_ID)) {
-        poop_fart_build();
-        HMAS_RegisterSoundFromMemory(POOP_FART_SOUND_ID, sPoopFartWav, sizeof(sPoopFartWav));
-    }
-    if (HMAS_IsIDRegistered(POOP_FART_SOUND_ID)) {
-        HMAS_Play(HMAS_SFX, POOP_FART_SOUND_ID, false);
-    }
-}
-
-// Toggles PoopCam mode from the pause menu. Turning it on plays Mario's "Mamma mia";
-// pausing mutes every sequence player, so briefly unmute the sound effect player
-// (not the music) to let the voice clip be heard.
-void toggle_poopcam(void) {
-    if (poopcam_is_active()) {
-        poopcam_set_active(0);
-        play_sound2(SOUND_MENU_GO_BACK);
-        return;
-    }
-    if (D_800EA16C != 0) {
-        func_800CBBB8(0xF4000000 | (SEQ_PLAYER_SFX << 16), 0);
-        sPoopCamUnmuteFrames = 90;
-    }
-    // Mario (character 0) "Mamma mia".
-    play_sound2(SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x03));
-    poopcam_set_active(1);
-}
-
-void poopcam_sound_tick(void) {
-    if (sPoopCamUnmuteFrames > 0) {
-        sPoopCamUnmuteFrames--;
-        if (sPoopCamUnmuteFrames == 0 && D_800EA16C != 0) {
-            func_800CBBB8(0xF4000000 | (SEQ_PLAYER_SFX << 16), 1);
-        }
-    }
-}
-
 void func_800C9F90(u8 arg0) {
-    sPoopCamUnmuteFrames = 0;
     if(HMAS_IsPlaying(HMAS_MUSIC)) {
         HMAS_SetVolume(HMAS_MUSIC, arg0 == 1 ? 0.15f : 0.9f);
     }

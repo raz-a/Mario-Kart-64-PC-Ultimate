@@ -1388,7 +1388,7 @@ void render_kart(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
     load_kart_palette(player, playerId, screenId, D_801651D0[screenId][playerId]);
     gPlayerPalette = &gPlayerPalettesList[D_801651D0[screenId][playerId]][screenId][playerId];
     load_kart_texture(player, playerId, screenId, screenId, D_801651D0[screenId][playerId]);
-    sKartTexture = poopcam_kart_texture(player, gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00);
+    sKartTexture = gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00;
     mtxf_translate_rotate(mtx, sp154, sp14C);
     mtxf_scale(mtx, gCharacterSize[player->characterId] * player->size);
     convert_to_fixed_point_matrix(GetKartMatrix(playerId + (screenId * NUM_RACERS)), mtx);
@@ -1497,7 +1497,7 @@ void render_ghost(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
     gPlayerPalette =
         (struct_D_802F1F80*) &gPlayerPalettesList[D_801651D0[screenId][playerId]][screenId][playerId * 0x100];
 #endif
-    sKartTexture = poopcam_kart_texture(player, gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00);
+    sKartTexture = gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00;
 
     mtxf_translate_rotate(mtx, spDC, spD4);
     mtxf_scale(mtx, gCharacterSize[player->characterId] * player->size);

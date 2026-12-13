@@ -2062,12 +2062,11 @@ extern "C" void LocalMP_OnInput(void) {
         return;
     }
     if (paused && !results) {
-        poopcam_sound_tick();
         const auto buttons = gControllers[pausePlayer].buttonPressed;
         const auto input = buttons | gControllers[pausePlayer].stickPressed;
         const int previous = pauseChoice;
         if (input & U_JPAD) pauseChoice = std::max(0, pauseChoice - 1);
-        else if (input & D_JPAD) pauseChoice = std::min(3, pauseChoice + 1);
+        else if (input & D_JPAD) pauseChoice = std::min(2, pauseChoice + 1);
         if (previous != pauseChoice) {
             pauseCursor.subState = pauseChoice > previous ? 1 : -1;
             pauseCursor.paramf = 5.5f;
@@ -2078,7 +2077,6 @@ extern "C" void LocalMP_OnInput(void) {
             else { pauseChoice = 0; play_sound2(SOUND_MENU_GO_BACK); }
         } else if (buttons & (A_BUTTON | START_BUTTON)) {
             if (pauseChoice == 0) SetPaused(false);
-            else if (pauseChoice == 3) toggle_poopcam();
             else {
                 // A challenge GP retry restarts from the first race, as after a failed race.
                 request = pauseChoice == 1 ? (mode == 0 && challenge ? 10 : 3) : 4;
@@ -2224,17 +2222,17 @@ extern "C" void LocalMP_DrawPauseMenu(void) {
     std::snprintf(title, sizeof(title), "%s  %s", SessionCupName(), D_800E76CC[gCCSelection]);
     NativeText(160, 55, mode == 0 ? title : mode == 1 ? "VS RACE" : mode == 3 ? "TIME TRIALS" : "BALLOON BATTLE", TEXT_YELLOW, .7f, 296);
     if (auto* properties = CM_GetProps()) NativeText(160, 82, properties->Name, TEXT_YELLOW, .7f, 296);
-    const int labels[] = {0, 1, 4, 7}; // CONTINUE GAME / RETRY / QUIT / POOPCAM strings.
-    for (int option = 0; option < 4; ++option) {
+    const int labels[] = {0, 1, 4}; // Original CONTINUE GAME / RETRY / QUIT strings.
+    for (int option = 0; option < 3; ++option) {
         text_rainbow_effect(pauseChoice, option, TEXT_YELLOW);
-        print_text_mode_1(100, 120 + option * 20, gTextPauseButton[labels[option]], 0, .75f, .75f);
+        print_text_mode_1(100, 125 + option * 22, gTextPauseButton[labels[option]], 0, .75f, .75f);
     }
     std::snprintf(title, sizeof(title), "P%d PAUSED", pausePlayer + 1);
     NativeText(160, 201, title, TEXT_YELLOW, .4f);
     NativeText(160, 221, "UP / DOWN: SELECT   A / START: CONFIRM", TEXT_BLUE, .3f);
     Unk_D_800E70A0 cursorPosition{};
     cursorPosition.column = 88;
-    cursorPosition.row = 112 + pauseChoice * 20;
+    cursorPosition.row = 117 + pauseChoice * 22;
     pause_menu_item_box_cursor(&pauseCursor, &cursorPosition);
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F48);
 }

@@ -919,35 +919,9 @@ void use_thunder_item(Player* player) {
     }
 }
 
-/**
- * PoopCam poop: a fart that spins out every other racer.
- *
- * @param Activating player (not spun out)
- */
-void use_poop_item(Player* player) {
-    s32 index;
-    Player* otherPlayer;
-
-    poop_item_clear(player - gPlayerOne);
-    play_poop_fart();
-    // Everyone spins out, including the racer who used it.
-    for (index = 0; index < LocalMP_RacerCount(); index++) {
-        otherPlayer = &gPlayers[index];
-        if (otherPlayer->type & PLAYER_EXISTS) {
-            otherPlayer->triggers |= SPINOUT_TRIGGER;
-        }
-    }
-}
-
 // Handles item use
 void player_use_item(Player* player) {
     s32 playerId = player - gPlayerOne;
-
-    if ((player->currentItemCopy == ITEM_BANANA) && poop_item_held(playerId)) {
-        use_poop_item(player);
-        consume_item(playerId);
-        return;
-    }
 
     switch (player->currentItemCopy) {
         case ITEM_GREEN_SHELL:

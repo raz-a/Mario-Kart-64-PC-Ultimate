@@ -425,7 +425,7 @@ char* D_800E7744[] = {
 
 // Also used to render the replay text in the replay mode
 char* gTextPauseButton[] = {
-    "CONTINUE GAME", "RETRY", "COURSE CHANGE", "DRIVER CHANGE", "QUIT", "REPLAY", "SAVE GHOST", "POOPCAM",
+    "CONTINUE GAME", "RETRY", "COURSE CHANGE", "DRIVER CHANGE", "QUIT", "REPLAY", "SAVE GHOST",
 };
 
 char* D_800E7778[] = {
@@ -718,8 +718,7 @@ const s8 D_800F0B28[] = {
 };
 
 const s8 D_800F0B50[] = { 0x1f, 0x0b, 0x15, 0x29 };
-// Race pause menus end with a POOPCAM option (GP 33, TT 16, VS 25); battle has none.
-const s8 D_800F0B54[] = { 0x21, 0x10, 0x19, 0x2c };
+const s8 D_800F0B54[] = { 0x20, 0x0f, 0x18, 0x2c };
 
 RGBA16 D_800E7AC8[] = {
     { 0x00, 0x00, 0x00, 0x00 },
@@ -8884,10 +8883,10 @@ void render_pause_menu_time_trials(MenuItem* arg0) {
     print_text_mode_1(0x000000A7, 0x00000089, "\"", 0, 0.8f, 0.8f);
     get_time_record_centiseconds(temp_a0, sp68);
     func_800939C8(0x000000B3, 0x00000089, sp68, 0, 0.8f, 0.8f);
-    for (var_s0 = 0; var_s0 < 6; var_s0++) {
+    for (var_s0 = 0; var_s0 < 5; var_s0++) {
         text_rainbow_effect(arg0->state - 11, var_s0, TEXT_GREEN);
-        print_text_mode_1(D_800E8538[zero].column, D_800E8538[zero].row + (13 * var_s0),
-                          gTextPauseButton[var_s0 < 5 ? var_s0 : POOPCAM], 0, 0.75f, 0.75f);
+        print_text_mode_1(D_800E8538[zero].column, D_800E8538[zero].row + (13 * var_s0), gTextPauseButton[var_s0], 0,
+                          0.75f, 0.75f);
     }
 }
 
@@ -8945,10 +8944,8 @@ void render_pause_menu_versus(MenuItem* arg0) {
     }
 
     temp_s3 = &D_800E8540[(gScreenModeSelection * 4) + (gIsGamePaused - 1)];
-    for (var_s0 = 0; var_s0 < 5; var_s0++) {
-        if (var_s0 == 4) {
-            var_s1 = POOPCAM;
-        } else if (var_s0 > 0) {
+    for (var_s0 = 0; var_s0 < 4; var_s0++) {
+        if (var_s0 > 0) {
             var_s1 = var_s0 + 1;
         } else {
             var_s1 = var_s0;
@@ -9026,10 +9023,10 @@ void render_pause_grand_prix(MenuItem* arg0) {
     print_text1_center_mode_1(titleCenterX + temp_s0, temp_s3->row - 50, D_800E76CC[gCCSelection], 0, one, one);
     set_text_color(TEXT_YELLOW);
     print_text1_center_mode_1(titleCenterX, temp_s3->row - 30, CM_GetProps()->Name, 0, one, one);
-    for (var_s0 = 0; var_s0 < 3; var_s0++) {
+    for (var_s0 = 0; var_s0 < 2; var_s0++) {
         text_rainbow_effect(arg0->state - 31, var_s0, TEXT_YELLOW);
-        print_text_mode_1(temp_s3->column, temp_s3->row + (var_s0 * 13),
-                          gTextPauseButton[var_s0 < 2 ? var_s0 * 4 : POOPCAM], 0, optionScale, optionScale);
+        print_text_mode_1(temp_s3->column, temp_s3->row + (var_s0 * 13), gTextPauseButton[var_s0 * 4], 0,
+                          optionScale, optionScale);
     }
 }
 
@@ -12805,7 +12802,6 @@ void func_800ADF48(MenuItem* arg0) {
     struct Controller* controller;
 
     if (gIsGamePaused != 0) {
-        poopcam_sound_tick();
         switch (arg0->state) {
             case 0:
                 arg0->state = D_800F0B50[gModeSelection];
@@ -12815,15 +12811,12 @@ void func_800ADF48(MenuItem* arg0) {
             case 13:
             case 14:
             case 15:
-            case 16:
             case 21:
             case 22:
             case 23:
             case 24:
-            case 25:
             case 31:
             case 32:
-            case 33:
             case 41:
             case 42:
             case 43:
@@ -12863,8 +12856,6 @@ void func_800ADF48(MenuItem* arg0) {
                             gIsGamePaused = 0;
                             func_8028DF38();
                             func_800C9F90(0U);
-                        } else if ((gModeSelection != BATTLE) && (arg0->state == D_800F0B54[gModeSelection])) {
-                            toggle_poopcam();
                         } else {
                             func_8009DFE0(30);
                             play_sound2(SOUND_ACTION_CONTINUE_UNKNOWN);
