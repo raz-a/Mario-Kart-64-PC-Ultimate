@@ -2524,7 +2524,8 @@ void func_8007B34C(s32 playerId) {
             func_8007B254(temp_s0, playerId);
             break;
         case 2:
-            if (gActiveScreenMode == 0) {
+            // Side-by-side drops the item box in from the top, like 1P.
+            if ((gActiveScreenMode == 0) || (gActiveScreenMode == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL)) {
                 s16_step_up_towards(&playerHUD[playerId].slideItemBoxY, 0x0040, 4);
                 if (playerHUD[playerId].slideItemBoxY == 0x0040) {
                     object_next_state(temp_s0);
@@ -2578,7 +2579,8 @@ void func_8007B34C(s32 playerId) {
             set_and_run_timer_object(temp_s0, 0x00000014);
             break;
         case 11:
-            if (gActiveScreenMode == 0) {
+            // Side-by-side drops the item box in from the top, like 1P.
+            if ((gActiveScreenMode == 0) || (gActiveScreenMode == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL)) {
                 if (s16_step_down_towards(&playerHUD[playerId].slideItemBoxY, 0, 4) != 0) {
                     object_next_state(temp_s0);
                 }

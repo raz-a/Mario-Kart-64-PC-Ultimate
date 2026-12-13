@@ -2461,11 +2461,16 @@ void draw_item_window(s32 playerId) {
             // Same 40x32 roulette as func_8004E4CC, placed in this player's half.
             const s32 left = side_by_side_hud_x(temp_v0->slideItemBoxX + temp_v0->itemBoxX - 20);
             const s32 top = temp_v0->slideItemBoxY + temp_v0->itemBoxY - 16;
+            // It drops in from above the screen: crop the rows still off the top edge.
+            const s32 hidden = top < 0 ? -top : 0;
+            if (hidden >= 32) {
+                return;
+            }
             gSPDisplayList(gDisplayListHead++, D_0D007CB8);
             func_8004B05C((u8*) object->activeTLUT);
             rsp_load_texture((u8*) object->activeTexture, 40, 32);
-            gSPWideTextureRectangle(gDisplayListHead++, left * 4, top * 4, (left + 40) * 4, (top + 32) * 4,
-                                    G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+            gSPWideTextureRectangle(gDisplayListHead++, left * 4, (top + hidden) * 4, (left + 40) * 4, (top + 32) * 4,
+                                    G_TX_RENDERTILE, 0, hidden << 5, 1 << 10, 1 << 10);
             return;
         }
         func_8004E4CC(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY,
@@ -3516,6 +3521,14 @@ void func_80050E34(s32 playerId, s32 arg1) {
     s32 result;
     Object* object;
     Player *player = &gPlayerOne[playerId];
+    // Side-by-side runs the 2P timeline up the center divider, bottom (start of
+    // the lap) to top, with half-size portraits.
+    const s32 vertical = gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL;
+    const f32 portraitScale = vertical ? 0.5f : 1.0f;
+    s32 portraitX;
+    s32 portraitY;
+    s32 digitX;
+    s32 digitY;
 
     lapCount = gLapCountByPlayerId[playerId];
     characterId = player->characterId;
@@ -3533,6 +3546,18 @@ void func_80050E34(s32 playerId, s32 arg1) {
     } else {
         spB8 = 0;
     }
+    if (vertical) {
+        // spD0 runs 0-260 across the 2P timeline; map it to y 225 (bottom) - 15 (top).
+        portraitX = SCREEN_WIDTH / 2;
+        portraitY = 225 - (spD0 * 210) / 260;
+        digitX = portraitX - 3;
+        digitY = portraitY + 2;
+    } else {
+        portraitX = spD0 + 0x20;
+        portraitY = spC4 + spCC;
+        digitX = spD0 + (spB8 ? 0x26 : 0x1B);
+        digitY = (spC4 + spCC) + 4;
+    }
 
     FrameInterpolation_RecordOpenChild("progress_portraits", TAG_PORTRAITS( ((playerId & 0xF) << 8) |  ((characterId & 0x7) << 5) | (objectIndex & 0x1F) ));
     if ((IsYoshiValley()) && (lapCount < 3)) {
@@ -3540,10 +3565,10 @@ void func_80050E34(s32 playerId, s32 arg1) {
         gDPLoadTLUT_pal256(gDisplayListHead++, common_tlut_portrait_bomb_kart_and_question_mark);
         rsp_load_texture((u8*) common_texture_portrait_question_mark, 0x00000020, 0x00000020);
         object = &gObjectList[objectIndex];
-        object->pos[0] = object->offset[0] + ((f32) (spD0 + 0x20));
-        object->pos[1] = object->offset[1] + ((f32) (spC4 + spCC));
+        object->pos[0] = (object->offset[0] * portraitScale) + ((f32) portraitX);
+        object->pos[1] = (object->offset[1] * portraitScale) + ((f32) portraitY);
         object->pos[2] = object->offset[2];
-        rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling);
+        rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling * portraitScale);
         gSPDisplayList(gDisplayListHead++, D_0D0069E0);
     } else {
         gDPLoadTLUT_pal256(gDisplayListHead++, gPortraitTLUTs[characterId]);
@@ -3556,32 +3581,28 @@ void func_80050E34(s32 playerId, s32 arg1) {
         }
         rsp_load_texture(gPortraitTextures[characterId], 0x00000020, 0x00000020);
         object = &gObjectList[objectIndex];
-        object->pos[0] = object->offset[0] + ((f32) (spD0 + 0x20));
-        object->pos[1] = object->offset[1] + ((f32) (spC4 + spCC));
+        object->pos[0] = (object->offset[0] * portraitScale) + ((f32) portraitX);
+        object->pos[1] = (object->offset[1] * portraitScale) + ((f32) portraitY);
         object->pos[2] = object->offset[2];
-        rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling);
+        rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling * portraitScale);
         if (spB8 != 0) {
             gSPDisplayList(gDisplayListHead++, D_0D0069F8);
         } else {
             gSPDisplayList(gDisplayListHead++, D_0D0069E0);
         }
         if (arg1 >= NUM_PLAYERS) {
-            draw_race_rank_digits(arg1, spD0 + (spB8 ? 0x26 : 0x1B), (spC4 + spCC) + 4, 1.0f);
+            draw_race_rank_digits(arg1, digitX, digitY, portraitScale);
         } else {
             gDPLoadTLUT_pal256(gDisplayListHead++, common_tlut_hud_type_C_rank_tiny_font);
             rsp_load_texture((u8*) common_texture_hud_type_C_rank_tiny_font[arg1 + 1], 8, 8);
-            if (spB8 != 0) {
-                func_80042330_unchanged(spD0 + 0x26, (spC4 + spCC) + 4, 0U, 1.0f);
-            } else {
-                func_80042330_unchanged(spD0 + 0x1B, (spC4 + spCC) + 4, 0U, 1.0f);
-            }
+            func_80042330_unchanged(digitX, digitY, 0U, portraitScale);
             gSPDisplayList(gDisplayListHead++, D_0D006950);
         }
         if ((player == gPlayerOne) && (gScreenModeSelection == SCREEN_MODE_1P)) {
             gSPDisplayList(gDisplayListHead++, D_0D007A40);
             func_8004B35C(D_8018D3E4, D_8018D3E8, D_8018D3EC, 0x000000FF);
             func_80044924((u8*) common_texture_character_portrait_border, 0x00000020, 0x00000020);
-            rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling);
+            rsp_set_matrix_transformation(object->pos, object->direction_angle, object->sizeScaling * portraitScale);
             gSPDisplayList(gDisplayListHead++, D_0D0069E0);
         }
     }
@@ -3605,9 +3626,6 @@ void func_800514BC(void) {
         func_800508C0();
     }
     var_s3 = LocalMP_IsActive() && LocalMP_Count() == 1 ? LocalMP_RacerCount() : NUM_PLAYERS;
-    if ((gPlayerCountSelection1 == 2) && (gActiveScreenMode == 2)) {
-        var_s3 = 0;
-    }
     for (var_s0 = var_s3 - 1, var_s1 = 0; var_s1 < var_s3; var_s1++, var_s0--) {
         temp_a0 = gGPCurrentRacePlayerIdByRank[var_s0];
         player = &gPlayerOne[temp_a0];
