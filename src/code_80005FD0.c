@@ -3373,12 +3373,15 @@ void generate_player_smoke(void) {
     }
 }
 
+static s32 sSideBySideCameraDefaulted[2] = { 0, 0 };
+
 void func_8000F0E0(void) {
     s32 i;
     for (i = 0; i < NUM_CAMERAS; i++) {
         D_80164670[i] = 0;
         D_80164678[i] = 0;
     }
+    sSideBySideCameraDefaulted[0] = sSideBySideCameraDefaulted[1] = 0;
 }
 
 void func_8000F124(void) {
@@ -5350,8 +5353,15 @@ void func_80014DE4(s32 cameraIndex) {
 
     D_801646CC = 0;
     D_80164678[cameraIndex] = D_80164670[cameraIndex];
+    // Side-by-side views default to the zoomed-out (C-up) camera; a player's own
+    // C-up choice is kept for later races as usual.
+    const s32 sideBySide = (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL) && (cameraIndex < 2);
+    if (sideBySide && !sSideBySideCameraDefaulted[cameraIndex]) {
+        sSideBySideCameraDefaulted[cameraIndex] = 1;
+        D_80164670[cameraIndex] = D_80164678[cameraIndex] = 1;
+    }
     if ((gModeSelection != 1) && ((GetCupCursorPosition() == TRACK_ONE) || (gDemoMode == (u16) 1))) {
-        D_80164678[cameraIndex] = 0;
+        D_80164678[cameraIndex] = (sideBySide && gDemoMode != 1) ? 1 : 0;
     } else if ((D_80164678[cameraIndex] != 0) && (D_80164678[cameraIndex] != (s16) 1) &&
                (D_80164678[cameraIndex] != 2) && (D_80164678[cameraIndex] != 3)) {
         D_80164678[cameraIndex] = 0;

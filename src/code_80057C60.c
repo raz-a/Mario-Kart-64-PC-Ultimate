@@ -824,7 +824,8 @@ void func_800591B4(void) {
                 }
                 if ((!gDemoMode) && (D_801657E8 != false) &&
                     !(LocalMP_IsActive() && LocalMP_Count() > 1 && LocalMP_RacerCount() > NUM_PLAYERS)) {
-                    if (D_80165800[0] != 0) {
+                    // Side-by-side shares one centered map, shown regardless of P1's C-right view.
+                    if ((D_80165800[0] != 0) || (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL)) {
                         func_8004EE54(0);
                         if (gModeSelection != BATTLE) {
                             set_minimap_finishline_position(0);

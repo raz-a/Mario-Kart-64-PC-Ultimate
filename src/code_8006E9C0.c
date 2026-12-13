@@ -762,10 +762,11 @@ void init_hud_two_player_vertical(void) {
 
     // Both halves share one layout, in coordinates within a 160x240 half (see
     // side_by_side_hud_begin): item top-left, time top-right, lap bottom-right and
-    // place bottom-left. The item slides in by 0x80 from itemBoxX.
+    // place bottom-left. The item slides in by 0x80 from itemBoxX; it rests with its
+    // left edge on the place's (rankX - 64 * rankScaling) and its top on the timer's.
     for (player = PLAYER_ONE; player <= PLAYER_TWO; player++) {
-        playerHUD[player].itemBoxX = -0x52;
-        playerHUD[player].itemBoxY = 0x32;
+        playerHUD[player].itemBoxX = -0x5A;
+        playerHUD[player].itemBoxY = 0x20;
         playerHUD[player].slideItemBoxX = 0;
         playerHUD[player].slideItemBoxY = 0;
         playerHUD[player].unk_4C = 0x78;
