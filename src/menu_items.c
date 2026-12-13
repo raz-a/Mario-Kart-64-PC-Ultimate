@@ -4764,11 +4764,9 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     // winning human's camera, rather than a desktop window over split screens.
     gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 319, 239, 0, 0, 0, 130);
     if (challengeState == 2) {
-        // A failed challenge flashes a rainbow banner in place of the title.
-        if ((gGlobalTimer / 10) % 4 != 3) {
-            set_text_color(gGlobalTimer % 3);
-            print_text1_center_mode_1(160, 24, "TOO BAD, BACK TO LUGS!", 0, 0.7f, 0.7f);
-        }
+        // A failed challenge shows a rainbow banner in place of the title.
+        set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
+        print_text1_center_mode_1(160, 24, "TOO BAD! BACK TO LUGS!", 0, 0.7f, 0.7f);
     } else {
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
         print_text1_center_mode_1(160, 24, standings ? (cupComplete ? "FINAL DRIVER'S POINTS" : "driver's points") :
@@ -9341,10 +9339,10 @@ void func_800A6154(MenuItem* arg0) {
         sp6C.row = (arg0->state * 0x14) - 0x4E;
         pause_menu_item_box_cursor(arg0, &sp6C);
     }
-    if (GrandPrix_VanillaChallenge() && ((gGlobalTimer / 10) % 4 != 3)) {
-        // Missing the challenge lands here; flash a rainbow banner at the top.
-        set_text_color(gGlobalTimer % 3);
-        print_text1_center_mode_1(160, 60, "TOO BAD, BACK TO LUGS!", 0, 0.8f, 0.8f);
+    if (GrandPrix_VanillaChallenge()) {
+        // Missing the challenge lands here; show a rainbow banner above the options.
+        set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
+        print_text1_center_mode_1(160, 92, "TOO BAD! BACK TO LUGS!", 0, 0.8f, 0.8f);
     }
     if (arg0->param2 > 0) {
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x0000013F, arg0->param2);
