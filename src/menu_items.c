@@ -4748,7 +4748,7 @@ void draw_expanded_character_select(const s32* characters, const u8* ready, s32 
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
                                 s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
-                                const char* cupName) {
+                                const char* cupName, s32 challengeState) {
     const s32 columns = count > 8 ? 2 : 1;
     const s32 rowsPerColumn = (count + columns - 1) / columns;
     const f32 scale = columns == 2 ? 0.43f : 0.65f;
@@ -4806,7 +4806,15 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     set_text_color(TEXT_YELLOW);
     if (estimated && !standings)
         print_text1_center_mode_1(160, 186, "* TIME ESTIMATED", 0, 0.32f, 0.32f);
-    const char* next = mode == 0 ? (standings ? (cupComplete ? "VIEW CEREMONY" : "NEXT RACE") :
+    if (challengeState != 0) {
+        // Challenge GP: every human must take one of the top places, in any order.
+        snprintf(text, sizeof(text), challengeState == 2 ? "CHALLENGE FAILED - HUMANS MUST FINISH TOP %d" :
+                                                           "CHALLENGE CLEARED - TOP %d", humans);
+        set_text_color(challengeState == 2 ? TEXT_RED : TEXT_GREEN);
+        print_text1_center_mode_1(160, 197, text, 0, 0.32f, 0.32f);
+    }
+    const char* next = challengeState == 2 ? "RETRY GP" :
+                       mode == 0 ? (standings ? (cupComplete ? "VIEW CEREMONY" : "NEXT RACE") :
                                  "DRIVER'S POINTS") : "RETRY";
     text_rainbow_effect(choice, 0, TEXT_GREEN);
     print_text_mode_1(101, 207, (char*)next, 0, 0.6f, 0.6f);

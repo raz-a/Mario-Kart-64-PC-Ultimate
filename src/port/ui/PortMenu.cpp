@@ -509,6 +509,14 @@ void PortMenu::AddMultiplayer() {
             "Adds an ALL CUPS entry to the right of the Special Cup on the Grand Prix cup select screen. "
             "It runs all 16 original courses in cup order as one Grand Prix with one points table. "
             "All Cups results do not award cup trophies. Saved."));
+    AddWidget(path, "Grand Prix challenge mode", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_GRAND_PRIX_CHALLENGE)
+        .PreFunc(outsideRace)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "After every Grand Prix race, the human players must hold the top places in any order: "
+            "one human must win, two humans must finish 1st and 2nd, and so on. "
+            "Otherwise the Grand Prix cannot continue; choose RETRY GP to restart from the first race, or QUIT. "
+            "Pause-menu Retry also restarts from the first race. Applies to a new Grand Prix and is saved."));
 #ifdef _WIN32
     AddSidebarEntry("Multiplayer", "Diagnostics", 1);
     path = { "Multiplayer", "Diagnostics", SECTION_COLUMN_1 };

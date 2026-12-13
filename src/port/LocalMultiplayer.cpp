@@ -82,9 +82,11 @@ int selectedArena = 0;
 int battleRemaining = 0;
 int battleWinner = -1;
 int raceInCup = 0;
-// Grand Prix session option, frozen when the GP starts.
-bool allCups = false; // raceInCup counts all original races instead of one cup.
-int request = 0; // 1: new session, 2: next race, 3: rematch, 4: lobby, 5: refresh menu, 6: ceremony, 9: finale cheat
+// Grand Prix session options, frozen when the GP starts.
+bool allCups = false;      // raceInCup counts all original races instead of one cup.
+bool challenge = false;    // Humans must occupy the top places after every race.
+bool challengeFailed = false;
+int request = 0; // 1: new session, 2: next race, 3: rematch, 4: lobby, 5: refresh menu, 6: ceremony, 9: finale cheat, 10: restart GP
 bool ceremonyPending = false;
 int ceremonyRacers = 4;
 bool finalLapMusicStarted = false;
@@ -1108,6 +1110,14 @@ const char* SessionCupName() {
 // Menu-side All Cups choice; the session snapshot is taken when the GP starts.
 bool MenuAllCups() { return mode == 0 && allCups && GrandPrix_AllCupsEnabled(); }
 
+bool ChallengeMet() {
+    // Humans occupy slots [0, participants); the top `participants` places must all be human.
+    for (int player = 0; player < participants; ++player) {
+        if (finishingPlace[player] < 0 || finishingPlace[player] >= participants) return false;
+    }
+    return true;
+}
+
 void ClampCourseSelection() {
     if (mode == 2) {
         auto& cups = GetWorld()->Cups;
@@ -1770,6 +1780,17 @@ extern "C" void LocalMP_ProcessRequest(void) {
         if (LocalMP_IsActive() && results && CupComplete()) OpenCeremony();
         return;
     }
+    if (action == 10) {
+        // Restart the Grand Prix from its first race with fresh points.
+        if (!LocalMP_IsActive() || mode != 0) return;
+        if (paused) SetPaused(false);
+        points.fill(0);
+        raceInCup = 0;
+        for (int i = 0; i < racers; i++) gGPCurrentRaceRankByPlayerId[i] = racers - i - 1;
+        SPDLOG_INFO("GP restarted from race 1 ({} races)", SessionRaceCount());
+        StartTrack();
+        return;
+    }
     if (action == 4 || action == 5 || action == 7 || action == 8) {
         if (paused) SetPaused(false);
         if (active) {
@@ -1812,6 +1833,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
         points.fill(0);
         raceInCup = 0;
         allCups = mode == 0 && allCups && GrandPrix_AllCupsEnabled();
+        challenge = mode == 0 && GrandPrix_ChallengeEnabled();
         for (int i = 0; i < racers; i++) gGPCurrentRaceRankByPlayerId[i] = racers - i - 1;
     } else if (action == 2 && mode == 0) {
         ++raceInCup;
@@ -1823,8 +1845,9 @@ extern "C" void LocalMP_ResetRace(void) {
     LocalMP_ResetAfk();
     const bool sixteenRace = gModeSelection != BATTLE && MultiplayerOptions_SixteenEnabled();
     const bool sharedSmallLayout = MultiplayerOptions_EightEnabled() && gPlayerCount >= 2 && gPlayerCount <= 4;
-    // The All Cups rules live in this GP session, so that native GP always uses it.
-    const bool grandPrixRules = gModeSelection == GRAND_PRIX && GrandPrix_NativeAllCupsSelected();
+    // The All Cups and challenge rules live in this GP session, so those native GPs always use it.
+    const bool grandPrixRules = gModeSelection == GRAND_PRIX &&
+        (GrandPrix_ChallengeEnabled() || GrandPrix_NativeAllCupsSelected());
     if (!active && gGamestate == RACING && !gDemoMode && (sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
         grandPrixRules ||
         (gModeSelection == GRAND_PRIX && (gPlayerCount == 3 || gPlayerCount == 4) &&
@@ -1844,6 +1867,7 @@ extern "C" void LocalMP_ResetRace(void) {
         selectedTrack = raceInCup = static_cast<int>(GetWorld()->GetCurrentCup()->CursorPosition);
         if (mode == 2) selectedArena = static_cast<int>(static_cast<Cup*>(GetBattleCup())->CursorPosition);
         allCups = GrandPrix_ConsumeNativeAllCups() && mode == 0;
+        challenge = mode == 0 && GrandPrix_ChallengeEnabled();
         if (allCups) raceInCup = 0;
         points.fill(0);
         ready.fill(true);
@@ -1879,6 +1903,7 @@ extern "C" void LocalMP_ResetRace(void) {
     raceResultCursor = {};
     raceResultCursor.paramf = 1.5f;
     raceResultCursor.subState = 1;
+    challengeFailed = false;
     LocalMP_Layout();
 }
 
@@ -2016,6 +2041,7 @@ extern "C" void LocalMP_OnInput(void) {
             }
         } else if (input & (A_BUTTON | START_BUTTON)) {
             if (raceResultChoice == 1) request = 4;
+            else if (challengeFailed) request = 10;
             else if (mode == 0 && !raceResultStandings) raceResultStandings = true;
             else request = mode == 0 ? (CupComplete() ? 6 : 2) : 3;
             play_sound2(SOUND_MENU_OK_CLICKED);
@@ -2046,7 +2072,8 @@ extern "C" void LocalMP_OnInput(void) {
         } else if (buttons & (A_BUTTON | START_BUTTON)) {
             if (pauseChoice == 0) SetPaused(false);
             else {
-                request = pauseChoice == 1 ? 3 : 4;
+                // A challenge GP retry restarts from the first race, as after a failed race.
+                request = pauseChoice == 1 ? (mode == 0 && challenge ? 10 : 3) : 4;
                 play_sound2(SOUND_MENU_SELECT);
             }
         }
@@ -2238,7 +2265,8 @@ extern "C" void LocalMP_DrawRaceResults(void) {
     draw_expanded_race_results(rows.data(), racers, participants, mode, raceResultStandings,
                               raceInCup + 1, SessionRaceCount(),
                               CupComplete(), raceResultChoice, engineClass, &raceResultCursor,
-                              mode == 0 && allCups ? SessionCupName() : GetCupName());
+                              mode == 0 && allCups ? SessionCupName() : GetCupName(),
+                              mode == 0 && challenge ? (challengeFailed ? 2 : 1) : 0);
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F48);
 }
 
@@ -2375,7 +2403,9 @@ extern "C" int LocalMP_FinishTick(void) {
             if (mode == 0 && rank < 4) points[player] += rewards[rank];
         }
         gPlayerWinningIndex = order[BestHumanRank(order)];
-        if (CupComplete() && !allCups && selectedCup < 4 &&
+        challengeFailed = mode == 0 && challenge && !ChallengeMet();
+        if (challengeFailed) SPDLOG_INFO("GP challenge failed: humans must take the top {} places", participants);
+        if (CupComplete() && !allCups && !challengeFailed && selectedCup < 4 &&
             engineClass >= CC_50 && engineClass <= CC_EXTRA) {
             // Same trophy persistence as a native cup, without character-ID lookup.
             func_800B536C(BestHumanRank(OrderByPoints()));

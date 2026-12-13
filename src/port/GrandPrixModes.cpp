@@ -19,6 +19,10 @@ extern "C" int GrandPrix_AllCupsEnabled(void) {
     return CVarGetInteger(CVAR_GRAND_PRIX_ALL_CUPS, 0) != 0;
 }
 
+extern "C" int GrandPrix_ChallengeEnabled(void) {
+    return CVarGetInteger(CVAR_GRAND_PRIX_CHALLENGE, 0) != 0;
+}
+
 extern "C" int GrandPrix_NativeAllCupsSelected(void) {
     return nativeAllCupsSelected && GrandPrix_AllCupsEnabled() && gModeSelection == GRAND_PRIX;
 }
