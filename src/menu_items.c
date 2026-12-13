@@ -55,6 +55,7 @@ static void draw_native_shared_character_tags(void);
 #include "src/port/interpolation/FrameInterpolation.h"
 #include "audio/heap.h"
 #include <assets/models/startup_logo.h>
+#include "port/GrandPrixModes.h"
 
 const char* GetCupName(void);
 
@@ -2611,6 +2612,15 @@ void func_80094A64(UNUSED struct GfxPool* pool) {
             if (!LocalMP_GameMenuIsOpen()) func_80099AEC();
             if (gMenuSelection == CHARACTER_SELECT_MENU && !LocalMP_GameMenuIsOpen())
                 draw_native_shared_character_tags();
+            if (gMenuSelection == COURSE_SELECT_MENU && !LocalMP_GameMenuIsOpen() &&
+                gModeSelection == GRAND_PRIX && GrandPrix_AllCupsEnabled()) {
+                if (GrandPrix_NativeAllCupsSelected()) {
+                    draw_all_cups_overlay(gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP);
+                } else if (gSubMenuSelection == SUB_MENU_MAP_SELECT_CUP && GetCupIndex() == ALL_CUPS_CUP_COUNT - 1) {
+                    set_text_color(TEXT_YELLOW);
+                    print_text1_center_mode_1(160, 107, "RIGHT: ALL CUPS", 0, 0.4f, 0.4f);
+                }
+            }
             break;
     }
 
@@ -4737,7 +4747,8 @@ void draw_expanded_character_select(const s32* characters, const u8* ready, s32 
 
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
-                                s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor) {
+                                s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
+                                const char* cupName) {
     const s32 columns = count > 8 ? 2 : 1;
     const s32 rowsPerColumn = (count + columns - 1) / columns;
     const f32 scale = columns == 2 ? 0.43f : 0.65f;
@@ -4751,7 +4762,7 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
         mode == 1 ? D_800E7778[0] : "race ranking", 0, 0.8f, 0.8f);
     set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
     if (mode == 0) {
-        snprintf(text, sizeof(text), "%s   %s   ROUND %d OF %d", GetCupName(),
+        snprintf(text, sizeof(text), "%s   %s   ROUND %d OF %d", cupName,
                  D_800E76CC[engineClass], round, totalRounds);
         print_text1_center_mode_1(160, 39, text, 0, 0.4f, 0.4f);
     } else {
@@ -5004,6 +5015,23 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
         gDisplayListHead = draw_flash_select_case_slow(gDisplayListHead, x, y, x + 30, y + 18);
         gDisplayListHead = render_menu_textures(gDisplayListHead, D_02004E80, 0, 0);
     }
+}
+
+void draw_all_cups_overlay(s32 selecting) {
+    // Covers the four cup icons, so the extra entry reads as its own cup choice.
+    const s32 left = D_800E7148[0].column - 4, top = D_800E7148[0].row - 4;
+    const s32 right = D_800E7148[ALL_CUPS_CUP_COUNT - 1].column + 68, bottom = D_800E7148[0].row + 43;
+    gDisplayListHead = draw_box(gDisplayListHead, left, top, right, bottom, 0, 0, 0, 200);
+    if (selecting) {
+        gDisplayListHead = draw_flash_select_case_slow(gDisplayListHead, 104, 64, 216, 88);
+    } else {
+        gDisplayListHead = draw_box_fill(gDisplayListHead, 104, 64, 216, 88, 255, 249, 220, 255);
+    }
+    gDisplayListHead = draw_box_fill(gDisplayListHead, 106, 66, 214, 86, 1, 1, 1, 255);
+    set_text_color(selecting ? TEXT_BLUE_GREEN_RED_CYCLE_1 : TEXT_YELLOW);
+    print_text1_center_mode_1(160, 82, "ALL CUPS", 0, 0.75f, 0.75f);
+    set_text_color(TEXT_YELLOW);
+    print_text1_center_mode_1(160, 98, "16 RACES  MUSHROOM TO SPECIAL", 0, 0.38f, 0.38f);
 }
 
 void draw_expanded_menu_card_base(s32 column, s32 row, s32 selected, s32 confirmed) {

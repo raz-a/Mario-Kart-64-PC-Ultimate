@@ -1,5 +1,6 @@
 #include "LocalMultiplayer.h"
 #include "MultiplayerDisplays.h"
+#include "GrandPrixModes.h"
 #include <libultraship.h>
 #include <imgui.h>
 #include <algorithm>
@@ -81,6 +82,8 @@ int selectedArena = 0;
 int battleRemaining = 0;
 int battleWinner = -1;
 int raceInCup = 0;
+// Grand Prix session option, frozen when the GP starts.
+bool allCups = false; // raceInCup counts all original races instead of one cup.
 int request = 0; // 1: new session, 2: next race, 3: rematch, 4: lobby, 5: refresh menu, 6: ceremony, 9: finale cheat
 bool ceremonyPending = false;
 int ceremonyRacers = 4;
@@ -1077,6 +1080,34 @@ void NativeBox(int x, int y, int width, int height, bool selected) {
 
 int RaceCupCount() { return std::max(1, static_cast<int>(GetWorld()->Cups.size()) - 1); }
 
+int AllCupsCupCount() { return std::min(ALL_CUPS_CUP_COUNT, RaceCupCount()); }
+
+int SessionRaceCount() {
+    auto& cups = GetWorld()->Cups;
+    if (!allCups) return static_cast<int>(cups[selectedCup]->GetSize());
+    int total = 0;
+    for (int cup = 0; cup < AllCupsCupCount(); ++cup) total += static_cast<int>(cups[cup]->GetSize());
+    return total;
+}
+
+// Maps a GP race number to its cup and position; All Cups runs the original cups in order.
+void SessionRaceLocation(int race, int& cup, int& position) {
+    cup = selectedCup;
+    position = race;
+    if (!allCups) return;
+    auto& cups = GetWorld()->Cups;
+    for (cup = 0; cup < AllCupsCupCount() - 1 && position >= static_cast<int>(cups[cup]->GetSize()); ++cup) {
+        position -= static_cast<int>(cups[cup]->GetSize());
+    }
+}
+
+const char* SessionCupName() {
+    return allCups ? "ALL CUPS" : GetWorld()->Cups[selectedCup]->Name;
+}
+
+// Menu-side All Cups choice; the session snapshot is taken when the GP starts.
+bool MenuAllCups() { return mode == 0 && allCups && GrandPrix_AllCupsEnabled(); }
+
 void ClampCourseSelection() {
     if (mode == 2) {
         auto& cups = GetWorld()->Cups;
@@ -1127,13 +1158,16 @@ void StartTrack() {
     gameMenu = false;
     ClampCourseSelection();
     auto* world = GetWorld();
-    auto* cup = world->Cups.at(selectedCup);
-    world->SetCupIndex(selectedCup);
+    int cupIndex = selectedCup;
+    int position = mode == 0 ? raceInCup : selectedTrack;
+    if (mode == 0) SessionRaceLocation(raceInCup, cupIndex, position);
+    auto* cup = world->Cups.at(cupIndex);
+    world->SetCupIndex(cupIndex);
     world->SetCurrentCup(cup);
-    cup->CursorPosition = mode == 0 ? raceInCup : selectedTrack;
-    gCupSelection = selectedCup;
+    cup->CursorPosition = position;
+    gCupSelection = cupIndex;
     gCourseIndexInCup = cup->CursorPosition;
-    D_800DC540 = selectedCup;
+    D_800DC540 = cupIndex;
     gModeSelection = mode == 0 ? GRAND_PRIX : mode == 1 ? VERSUS : mode == 2 ? BATTLE : TIME_TRIALS;
     if (mode != 0) TrackBrowser_SetTrackFromCup();
     // A registry-created track can reuse the previous track's address. Force
@@ -1190,7 +1224,7 @@ std::array<int, NUM_RACERS> OrderByFinish() {
 }
 
 bool CupComplete() {
-    return mode == 0 && raceInCup + 1 >= GetWorld()->Cups[selectedCup]->GetSize();
+    return mode == 0 && raceInCup + 1 >= SessionRaceCount();
 }
 
 std::array<int, NUM_RACERS> OrderByPoints() {
@@ -1542,7 +1576,14 @@ extern "C" int LocalMP_GameMenuTick(void) {
                 }
                 reset_cycle_flash_menu();
                 play_sound2(SOUND_MENU_GO_BACK);
-            } else if (mode != 2 && courseField == 0 && (courseButtons & (L_JPAD | R_JPAD))) {
+            } else if (mode == 0 && courseField == 0 && GrandPrix_AllCupsEnabled() &&
+                       (MenuAllCups() ? (courseButtons & L_JPAD) != 0
+                                      : (courseButtons & R_JPAD) != 0 && selectedCup == AllCupsCupCount() - 1)) {
+                // "All Cups" sits to the right of the Special Cup.
+                allCups = !MenuAllCups();
+                selectedTrack = coursePreviewTrack = coursePreviewTimer = 0;
+                moveSound();
+            } else if (mode != 2 && courseField == 0 && !MenuAllCups() && (courseButtons & (L_JPAD | R_JPAD))) {
                 const int nextCup = std::clamp(selectedCup + ((courseButtons & R_JPAD) ? 1 : -1), 0, RaceCupCount() - 1);
                 if (nextCup != selectedCup) {
                     selectedCup = nextCup;
@@ -1636,6 +1677,9 @@ extern "C" void LocalMP_DrawGameMenu(void) {
     } else {
         ClampCourseSelection();
         draw_expanded_course_select(selectedCup, coursePreviewTrack, mode, courseField, engineClass);
+        if (MenuAllCups()) draw_all_cups_overlay(courseField == 0);
+        else if (mode == 0 && courseField == 0 && GrandPrix_AllCupsEnabled() && selectedCup == AllCupsCupCount() - 1)
+            NativeText(160, 107, "RIGHT: ALL CUPS", TEXT_YELLOW, .4f);
     }
     if (gameMenuStep != GameMenuStep::Characters) NativeText(160, 234,
         gameMenuStep == GameMenuStep::Class ?
@@ -1710,6 +1754,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
             mode = 0;
             engineClass = gCCSelection;
             selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
+            allCups = false;
             for (int player = 0; player < NUM_PLAYERS; ++player) {
                 characters[player] = gPlayers[player].characterId;
                 points[player] = gGPPointsByCharacterId[characters[player]];
@@ -1717,7 +1762,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
         }
         if (gIsGamePaused) func_800C9F90(0);
         // This previews the ceremony without granting unearned saved trophies.
-        raceInCup = static_cast<int>(GetWorld()->Cups.at(selectedCup)->GetSize()) - 1;
+        raceInCup = SessionRaceCount() - 1;
         OpenCeremony();
         return;
     }
@@ -1766,6 +1811,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
         for (int bot = participants; bot < racers; ++bot) characters[bot] = bot % NUM_PLAYERS;
         points.fill(0);
         raceInCup = 0;
+        allCups = mode == 0 && allCups && GrandPrix_AllCupsEnabled();
         for (int i = 0; i < racers; i++) gGPCurrentRaceRankByPlayerId[i] = racers - i - 1;
     } else if (action == 2 && mode == 0) {
         ++raceInCup;
@@ -1777,14 +1823,17 @@ extern "C" void LocalMP_ResetRace(void) {
     LocalMP_ResetAfk();
     const bool sixteenRace = gModeSelection != BATTLE && MultiplayerOptions_SixteenEnabled();
     const bool sharedSmallLayout = MultiplayerOptions_EightEnabled() && gPlayerCount >= 2 && gPlayerCount <= 4;
+    // The All Cups rules live in this GP session, so that native GP always uses it.
+    const bool grandPrixRules = gModeSelection == GRAND_PRIX && GrandPrix_NativeAllCupsSelected();
     if (!active && gGamestate == RACING && !gDemoMode && (sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
+        grandPrixRules ||
         (gModeSelection == GRAND_PRIX && (gPlayerCount == 3 || gPlayerCount == 4) &&
          MultiplayerOptions_EightEnabled() && !MultiplayerOptions_BotsEnabled()))) {
         // Use the same viewport/HUD path for native-menu 2-4P with either
         // expanded mode enabled. Racer count still follows the chosen options.
         participants = gPlayerCount;
         racers = sixteenRace ? NUM_RACERS :
-            gModeSelection == GRAND_PRIX && (participants == 2 || MultiplayerOptions_BotsEnabled()) ? NUM_PLAYERS : participants;
+            gModeSelection == GRAND_PRIX && (participants <= 2 || MultiplayerOptions_BotsEnabled()) ? NUM_PLAYERS : participants;
         for (int player = 0; player < racers; ++player) {
             characters[player] = player < participants ? gCharacterSelections[player] : player % NUM_PLAYERS;
             gCharacterSelections[player] = characters[player];
@@ -1794,6 +1843,8 @@ extern "C" void LocalMP_ResetRace(void) {
         selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
         selectedTrack = raceInCup = static_cast<int>(GetWorld()->GetCurrentCup()->CursorPosition);
         if (mode == 2) selectedArena = static_cast<int>(static_cast<Cup*>(GetBattleCup())->CursorPosition);
+        allCups = GrandPrix_ConsumeNativeAllCups() && mode == 0;
+        if (allCups) raceInCup = 0;
         points.fill(0);
         ready.fill(true);
         for (int player = 0; player < racers; ++player) gGPCurrentRaceRankByPlayerId[player] = racers - player - 1;
@@ -2135,7 +2186,7 @@ extern "C" void LocalMP_DrawPauseMenu(void) {
     gDisplayListHead = draw_box_wide(gDisplayListHead, OTRGetDimensionFromLeftEdge(0), 0,
                                     OTRGetDimensionFromRightEdge(SCREEN_WIDTH), SCREEN_HEIGHT, 0, 0, 0, 140);
     char title[160];
-    std::snprintf(title, sizeof(title), "%s  %s", GetWorld()->Cups[selectedCup]->Name, D_800E76CC[gCCSelection]);
+    std::snprintf(title, sizeof(title), "%s  %s", SessionCupName(), D_800E76CC[gCCSelection]);
     NativeText(160, 55, mode == 0 ? title : mode == 1 ? "VS RACE" : mode == 3 ? "TIME TRIALS" : "BALLOON BATTLE", TEXT_YELLOW, .7f, 296);
     if (auto* properties = CM_GetProps()) NativeText(160, 82, properties->Name, TEXT_YELLOW, .7f, 296);
     const int labels[] = {0, 1, 4}; // Original CONTINUE GAME / RETRY / QUIT strings.
@@ -2185,8 +2236,9 @@ extern "C" void LocalMP_DrawRaceResults(void) {
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F18);
     gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     draw_expanded_race_results(rows.data(), racers, participants, mode, raceResultStandings,
-                              raceInCup + 1, static_cast<int>(GetWorld()->Cups[selectedCup]->GetSize()),
-                              CupComplete(), raceResultChoice, engineClass, &raceResultCursor);
+                              raceInCup + 1, SessionRaceCount(),
+                              CupComplete(), raceResultChoice, engineClass, &raceResultCursor,
+                              mode == 0 && allCups ? SessionCupName() : GetCupName());
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F48);
 }
 
@@ -2323,7 +2375,8 @@ extern "C" int LocalMP_FinishTick(void) {
             if (mode == 0 && rank < 4) points[player] += rewards[rank];
         }
         gPlayerWinningIndex = order[BestHumanRank(order)];
-        if (CupComplete() && selectedCup < 4 && engineClass >= CC_50 && engineClass <= CC_EXTRA) {
+        if (CupComplete() && !allCups && selectedCup < 4 &&
+            engineClass >= CC_50 && engineClass <= CC_EXTRA) {
             // Same trophy persistence as a native cup, without character-ID lookup.
             func_800B536C(BestHumanRank(OrderByPoints()));
         }
@@ -2378,9 +2431,15 @@ extern "C" void LocalMP_DrawUI(void) {
             auto& cups = GetWorld()->Cups;
             const int raceCupCount = std::max(1, static_cast<int>(cups.size()) - 1);
             ClampCourseSelection();
-            if (mode != 2 && ImGui::BeginCombo("Cup", cups[selectedCup]->Name)) {
+            if (mode != 2 && ImGui::BeginCombo("Cup", MenuAllCups() ? "All Cups (16 races)" : cups[selectedCup]->Name)) {
                 for (int i = 0; i < raceCupCount; i++) {
-                    if (ImGui::Selectable(cups[i]->Name, selectedCup == i)) { selectedCup = i; selectedTrack = 0; }
+                    if (ImGui::Selectable(cups[i]->Name, selectedCup == i && !MenuAllCups())) {
+                        selectedCup = i; selectedTrack = 0; allCups = false;
+                    }
+                }
+                if (mode == 0 && GrandPrix_AllCupsEnabled() &&
+                    ImGui::Selectable("All Cups (16 races)", MenuAllCups())) {
+                    allCups = true; selectedTrack = 0;
                 }
                 ImGui::EndCombo();
             }

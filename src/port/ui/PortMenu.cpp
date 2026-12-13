@@ -500,6 +500,15 @@ void PortMenu::AddMultiplayer() {
             "2x-5x extend the range and prevent early culling at wide screen edges. "
             "Applies immediately to Grand Prix, VS and Battle for any player count, and is saved. "
             "Higher settings can reduce performance. Track scenery keeps its normal visibility rules."));
+    AddSidebarEntry("Multiplayer", "Grand Prix", 1);
+    path = { "Multiplayer", "Grand Prix", SECTION_COLUMN_1 };
+    AddWidget(path, "Enable All Cups Grand Prix", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_GRAND_PRIX_ALL_CUPS)
+        .PreFunc(outsideRace)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Adds an ALL CUPS entry to the right of the Special Cup on the Grand Prix cup select screen. "
+            "It runs all 16 original courses in cup order as one Grand Prix with one points table. "
+            "All Cups results do not award cup trophies. Saved."));
 #ifdef _WIN32
     AddSidebarEntry("Multiplayer", "Diagnostics", 1);
     path = { "Multiplayer", "Diagnostics", SECTION_COLUMN_1 };

@@ -5,8 +5,18 @@ extern "C" {
 #endif
 
 #define CVAR_TWO_PLAYER_SIDE_BY_SIDE "gMultiplayer.TwoPlayerSideBySide"
+#define CVAR_GRAND_PRIX_ALL_CUPS "gGrandPrix.AllCups"
+
+// Number of original cups and races used by the All Cups Grand Prix.
+#define ALL_CUPS_CUP_COUNT 4
 
 int MultiplayerOptions_TwoPlayerScreenMode(void);
+int GrandPrix_AllCupsEnabled(void);
+
+// Native cup-select "All Cups" entry, consumed when the expanded GP session starts.
+int GrandPrix_NativeAllCupsSelected(void);
+void GrandPrix_SetNativeAllCupsSelected(int selected);
+int GrandPrix_ConsumeNativeAllCups(void);
 
 #ifdef __cplusplus
 }

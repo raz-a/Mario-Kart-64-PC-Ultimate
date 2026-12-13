@@ -24,6 +24,7 @@
 #include "spawn_players.h"
 #include "port/Game.h"
 #include "port/LocalMultiplayer.h"
+#include "port/GrandPrixModes.h"
 
 /** BSS **/
 s32 gIntroModelZEye;
@@ -1780,6 +1781,18 @@ void course_select_menu_act(struct Controller* controller, u16 controllerIdx) {
     if (is_screen_being_faded() == 0) {
         switch (gSubMenuSelection) {
             case SUB_MENU_MAP_SELECT_CUP:
+                if (gModeSelection == GRAND_PRIX && GrandPrix_AllCupsEnabled() &&
+                    (GrandPrix_NativeAllCupsSelected() ? (btnAndStick & L_JPAD) != 0
+                                                       : ((btnAndStick & R_JPAD) != 0 &&
+                                                          GetCupIndex() == ALL_CUPS_CUP_COUNT - 1))) {
+                    // "All Cups" is an extra entry to the right of the Special Cup.
+                    GrandPrix_SetNativeAllCupsSelected(!GrandPrix_NativeAllCupsSelected());
+                    reset_cycle_flash_menu();
+                    play_sound2(SOUND_MENU_CURSOR_MOVE);
+                    btnAndStick &= ~(L_JPAD | R_JPAD);
+                } else if (GrandPrix_NativeAllCupsSelected()) {
+                    btnAndStick &= ~R_JPAD;
+                }
                 if ((btnAndStick & R_JPAD) != 0) {
                     sTempCupSelection = WorldNextCup();
                     //++gCupSelection;
@@ -1797,6 +1810,7 @@ void course_select_menu_act(struct Controller* controller, u16 controllerIdx) {
                 gCurrentCourseId = gCupCourseOrder[gCupSelection][gCourseIndexInCup];
                 TrackBrowser_SetTrackFromCup();
                 if ((btnAndStick & B_BUTTON) != 0) {
+                    GrandPrix_SetNativeAllCupsSelected(false);
                     func_8009E208();
                     play_sound2(SOUND_MENU_GO_BACK);
                 } else if ((btnAndStick & A_BUTTON) != 0) {
@@ -1804,6 +1818,12 @@ void course_select_menu_act(struct Controller* controller, u16 controllerIdx) {
                         gSubMenuSelection = SUB_MENU_MAP_SELECT_COURSE;
                         play_sound2(SOUND_MENU_SELECT);
                     } else {
+                        if (GrandPrix_NativeAllCupsSelected()) {
+                            // The 16-race Grand Prix starts with the first Mushroom Cup race.
+                            CM_SetCupIndex(MUSHROOM_CUP);
+                            CM_SetCup(GetMushroomCup());
+                            D_800DC540 = MUSHROOM_CUP;
+                        }
                         gSubMenuSelection = SUB_MENU_MAP_SELECT_OK;
                         play_sound2(SOUND_MENU_SELECT);
                         SetCupCursorPosition(TRACK_ONE);
@@ -1857,6 +1877,12 @@ void course_select_menu_act(struct Controller* controller, u16 controllerIdx) {
                 if ((btnAndStick & B_BUTTON) != 0) {
                     switch (gModeSelection) {
                         case GRAND_PRIX:
+                            if (GrandPrix_NativeAllCupsSelected()) {
+                                // Return the cursor to the Special Cup, next to the All Cups entry.
+                                CM_SetCupIndex(SPECIAL_CUP);
+                                CM_SetCup(GetSpecialCup());
+                                D_800DC540 = SPECIAL_CUP;
+                            }
                             gSubMenuSelection = SUB_MENU_MAP_SELECT_CUP;
                             break;
                         case BATTLE:
@@ -2037,6 +2063,7 @@ void load_menu_states(s32 menuSelection) {
         }
         case 3:
         case COURSE_SELECT_MENU: {
+            GrandPrix_SetNativeAllCupsSelected(false);
             if (gModeSelection == BATTLE) {
                 CM_SetCup(GetBattleCup());
                 // gCupSelection = BATTLE_CUP;

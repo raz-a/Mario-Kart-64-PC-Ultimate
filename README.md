@@ -26,6 +26,7 @@ Follow [Ricky Gameplays on YouTube](https://www.youtube.com/@Ricky_Gameplays-Cab
 - **AFK takeover:** inactive players become bots after a configurable timeout; controller input immediately restores human control. Bots can use items, with separate race and Battle behavior.
 - **1, 2 or 3 monitors**, improved split-screen layouts, duplicate character selection and saved controller-device assignments.
 - Optional **two-player side-by-side** split screen (left/right instead of top/bottom) for every 2-player race.
+- Optional **All Cups Grand Prix**: an ALL CUPS entry right of the Special Cup runs all 16 original courses as one Grand Prix with one points table.
 - Optional **FPS counter**, **hold Tab to fast-forward**, and an option to hide the race standings portraits.
 - Adjustable **minimap size and transparency**, including player markers, with a separate shared map on each selected monitor.
 - Expanded results, standings, 9th–16th place graphics and Grand Prix ceremonies.
@@ -36,7 +37,7 @@ Follow [Ricky Gameplays on YouTube](https://www.youtube.com/@Ricky_Gameplays-Cab
 
 ## Defaults
 
-8-player and 16-player options, Grand Prix bots, AFK takeover, Tab fast-forward and the Luigi Raceway multiplayer screen are enabled. AFK timeout is **5 seconds**; minimap size is **85%** with **25% transparency**. FPS counter and detailed logging default off. Side-by-side 2P defaults off (**Escape → Multiplayer → Local play**). Existing saved settings override fresh defaults.
+8-player and 16-player options, Grand Prix bots, AFK takeover, Tab fast-forward and the Luigi Raceway multiplayer screen are enabled. AFK timeout is **5 seconds**; minimap size is **85%** with **25% transparency**. FPS counter and detailed logging default off. Side-by-side 2P and All Cups Grand Prix default off (**Escape → Multiplayer**). Existing saved settings override fresh defaults.
 
 ## Download and setup
 

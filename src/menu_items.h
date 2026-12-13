@@ -461,8 +461,10 @@ typedef struct {
 } ExpandedRaceResultRow;
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
-                                s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor);
+                                s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
+                                const char* cupName);
 void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage, s32 engineClass);
+void draw_all_cups_overlay(s32 selecting);
 void draw_expanded_menu_title(void);
 void draw_expanded_menu_button(s32 column, s32 row, s32 kind, s32 selected, s32 confirmed);
 void draw_expanded_menu_card_base(s32 column, s32 row, s32 selected, s32 confirmed);
