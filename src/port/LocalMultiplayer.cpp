@@ -1705,6 +1705,7 @@ extern "C" void LocalMP_DrawGameMenuHint(void) {
         "LEFT / RIGHT: CYCLE 1P - 16P" : "LEFT / RIGHT: CYCLE 1P - 8P", TEXT_YELLOW, .33f);
 }
 extern "C" int LocalMP_Count(void) { return LocalMP_IsActive() ? participants : gPlayerCount; }
+extern "C" int LocalMP_ChallengeActive(void) { return LocalMP_IsActive() && mode == 0 && challenge; }
 extern "C" int LocalMP_RaceResultsOpen(void) {
     return LocalMP_IsActive() && results && mode != 2;
 }

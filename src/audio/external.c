@@ -2560,6 +2560,9 @@ void func_800C76C0(u8 playerId) {
             u32 voice;
             if (gModeSelection == BATTLE) {
                 voice = gPlayerBalloonCount[playerId] >= 0 ? 0x0D : 0x03;
+            } else if (LocalMP_ChallengeActive() && gPlayers[playerId].currentRank >= LocalMP_Count()) {
+                // Missing the challenge's top places gets the losing voice clip.
+                voice = 0x03;
             } else {
                 voice = gPlayers[playerId].currentRank == 0 ? 0x07 :
                         gPlayers[playerId].currentRank < 4 ? 0x0D : 0x03;
@@ -2781,7 +2784,12 @@ void func_800C76C0(u8 playerId) {
                 case BATTLE:          /* switch 3 */
                     break;
                 case GRAND_PRIX: /* switch 3 */
-                    if (gPlayers[playerId].currentRank == 0) {
+                    if (GrandPrix_VanillaChallenge() && gPlayers[playerId].currentRank >= (s32) gPlayerCount) {
+                        // Missing the challenge's top places gets the losing voice clip.
+                        D_800EA0EC[playerId] = 2;
+                        func_800C90F4(playerId,
+                                      (gPlayers[playerId].characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x03));
+                    } else if (gPlayers[playerId].currentRank == 0) {
                         D_800EA0EC[playerId] = 2;
                         func_800C90F4(playerId,
                                       (gPlayers[playerId].characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x07));

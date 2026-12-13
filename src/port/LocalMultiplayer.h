@@ -44,6 +44,8 @@ void LocalMP_DrawBattleResults(void);
 void LocalMP_DrawRacePositions(void);
 void LocalMP_DrawItemWindows(void);
 int LocalMP_Count(void);
+// A Grand Prix challenge session is running on the expanded engine.
+int LocalMP_ChallengeActive(void);
 int LocalMP_RacerCount(void);
 int LocalMP_IsFinished(int player);
 int LocalMP_CanCoastAfterFinish(int player);
