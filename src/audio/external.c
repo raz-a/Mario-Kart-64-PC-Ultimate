@@ -22,6 +22,7 @@
 #include "main.h"
 #include "port/LocalMultiplayer.h"
 #include "port/GrandPrixModes.h"
+#include "kart_dma.h"
 
 extern s8 gPlayerCount;
 
@@ -2583,14 +2584,38 @@ void func_800C76C0(u8 playerId) {
             switch (gModeSelection) { /* irregular */
                 case GRAND_PRIX: {
                     s32 finishRank = gPlayers[playerId].currentRank;
-                    // A missed challenge plays the 5th-8th finish and losing results music.
-                    const bool challengeLoss = GrandPrix_VanillaChallenge() && finishRank >= (s32) gPlayerCount;
-                    if (challengeLoss) {
-                        finishRank = 4;
-                    }
                     D_800EA0EC[playerId] = 2;
                     func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0xF1, 0x03));
-                    if (D_800EA1C0 == 0) {
+                    if (GrandPrix_VanillaChallenge()) {
+                        // The race music keeps playing until the last human finishes; only
+                        // then does the challenge result pick the win or lose fanfare.
+                        s32 i;
+                        s32 allFinished = 1;
+                        s32 bestRank = 8;
+                        func_800C97C4(playerId);
+                        for (i = 0; i < gPlayerCount; i++) {
+                            if (D_800E9EA4[i] == 0) {
+                                allFinished = 0;
+                            } else if (gPlayers[i].currentRank < bestRank) {
+                                bestRank = gPlayers[i].currentRank;
+                            }
+                        }
+                        if (allFinished && D_800EA104 == 0) {
+                            func_800C3448(0x100100FF);
+                            func_800C3448(0x110100FF);
+                            func_800C5278(5U);
+                            if (GrandPrix_VanillaChallengeMet()) {
+                                D_800EA0F0 = 2;
+                                func_800C9A88(playerId);
+                                play_sequences(bestRank == 0 ? MUSIC_SEQ_FINISH_1ST_PLACE
+                                                             : MUSIC_SEQ_FINISH_2ND_4TH_PLACE,
+                                               MUSIC_SEQ_WINNING_RESULTS);
+                            } else {
+                                func_800C3448(-0x3E9F9C00);
+                                play_sequences(MUSIC_SEQ_FINISH_5TH_8TH_PLACE, MUSIC_SEQ_LOSING_RESULTS);
+                            }
+                        }
+                    } else if (D_800EA1C0 == 0) {
                         func_800C3448(0x100100FF);
                         func_800C3448(0x110100FF);
                         func_800C5278(5U);
@@ -2627,7 +2652,7 @@ void func_800C76C0(u8 playerId) {
                             D_800EA0F0 = 2;
                             func_800C9A88(playerId);
                             play_sequences(MUSIC_SEQ_FINISH_2ND_4TH_PLACE, MUSIC_SEQ_WINNING_RESULTS);
-                        } else if (D_800EA104 == 0 || challengeLoss) {
+                        } else if (D_800EA104 == 0) {
                             func_800C3448(0x100100FF);
                             func_800C3448(0x110100FF);
                             func_800C3448(-0x3E9F9C00);
@@ -3469,6 +3494,7 @@ void play_poopcam_sound(void) {
     }
     // Mario (character 0) "Mamma mia".
     play_sound2(SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x03));
+    poopcam_set_active(1);
 }
 
 void poopcam_sound_tick(void) {
