@@ -353,22 +353,25 @@ void func_8006FA94(void) {
             }
             break;
         case 2:
+            // Side-by-side uses the same intro, HUD and starter-Lakitu delays as top/bottom.
+            if (gModeSelection == 0) {
+                D_8018D178 = 150;
+                D_8018D180 = 240;
+            } else if (gModeSelection == 2) {
+                D_8018D178 = 30;
+                D_8018D180 = 30;
+            } else {
+                D_8018D178 = 40;
+                D_8018D180 = 40;
+            }
+            D_8018D2AC = 60;
             if (gScreenModeSelection == 1) {
                 if (gModeSelection == 0) {
                     D_8018D114 = 2;
-                    D_8018D178 = 150;
-                    D_8018D180 = 240;
-                    D_8018D2AC = 60;
                 } else if (gModeSelection == 2) {
                     D_8018D114 = 3;
-                    D_8018D178 = 30;
-                    D_8018D180 = 30;
-                    D_8018D2AC = 60;
                 } else {
                     D_8018D114 = 4;
-                    D_8018D178 = 40;
-                    D_8018D180 = 40;
-                    D_8018D2AC = 60;
                 }
             } else if (gModeSelection == 0) {
                 D_8018D114 = 5;
@@ -745,6 +748,8 @@ void init_hud_one_player(void) {
 }
 
 void init_hud_two_player_vertical(void) {
+    s32 player;
+
     find_unused_obj_index(&D_80183DA0);
 
     find_unused_obj_index(&gItemWindowObjectByPlayerId[0]);
@@ -755,37 +760,27 @@ void init_hud_two_player_vertical(void) {
     func_8007055C(gScreenTwoCtx);
     init_course_object();
 
-    playerHUD[PLAYER_ONE].itemBoxX = -0x52;
-    playerHUD[PLAYER_ONE].itemBoxY = 0x32;
-    playerHUD[PLAYER_ONE].slideItemBoxX = 0;
-    playerHUD[PLAYER_ONE].slideItemBoxY = 0;
+    // Both halves share one layout, in coordinates within a 160x240 half (see
+    // side_by_side_hud_begin): item top-left, time top-right, lap bottom-right and
+    // place bottom-left. The item slides in by 0x80 from itemBoxX.
+    for (player = PLAYER_ONE; player <= PLAYER_TWO; player++) {
+        playerHUD[player].itemBoxX = -0x52;
+        playerHUD[player].itemBoxY = 0x32;
+        playerHUD[player].slideItemBoxX = 0;
+        playerHUD[player].slideItemBoxY = 0;
+        playerHUD[player].unk_4C = 0x78;
+        playerHUD[player].rankX = 0x32;
+        playerHUD[player].rankY = 0xD2;
+        playerHUD[player].slideRankX = 0;
+        playerHUD[player].slideRankY = 0;
+        playerHUD[player].timerX = 0x58;
+        playerHUD[player].timerY = 0x10;
+        playerHUD[player].lapX = 0x6C;
+        playerHUD[player].lapY = 0xD8;
+        init_item_window(gItemWindowObjectByPlayerId[player]);
+    }
     playerHUD[PLAYER_ONE].unk_4A = 0x50;
-    playerHUD[PLAYER_ONE].unk_4C = 0x78;
-    playerHUD[PLAYER_ONE].rankX = 0x32;
-    playerHUD[PLAYER_ONE].rankY = 0xD2;
-    playerHUD[PLAYER_ONE].slideRankX = 0;
-    playerHUD[PLAYER_ONE].slideRankY = 0;
-    playerHUD[PLAYER_ONE].timerX = 0x4B;
-    playerHUD[PLAYER_ONE].timerY = 0x10;
-    playerHUD[PLAYER_ONE].lapX = 0x67;
-    playerHUD[PLAYER_ONE].lapY = 0x28;
-    init_item_window(gItemWindowObjectByPlayerId[PLAYER_ONE]);
-
-    playerHUD[PLAYER_TWO].itemBoxX = 0x43;
-    playerHUD[PLAYER_TWO].itemBoxY = 0x32;
-    playerHUD[PLAYER_TWO].slideItemBoxX = 0;
-    playerHUD[PLAYER_TWO].slideItemBoxY = 0;
     playerHUD[PLAYER_TWO].unk_4A = 0xF0;
-    playerHUD[PLAYER_TWO].unk_4C = 0x78;
-    playerHUD[PLAYER_TWO].rankX = 0xC8;
-    playerHUD[PLAYER_TWO].rankY = 0xD2;
-    playerHUD[PLAYER_TWO].slideRankX = 0;
-    playerHUD[PLAYER_TWO].slideRankY = 0;
-    playerHUD[PLAYER_TWO].timerX = 0xDC;
-    playerHUD[PLAYER_TWO].timerY = 0x10;
-    playerHUD[PLAYER_TWO].lapX = 0xF7;
-    playerHUD[PLAYER_TWO].lapY = 0x28;
-    init_item_window(gItemWindowObjectByPlayerId[PLAYER_TWO]);
 
     playerHUD[PLAYER_ONE].stagingPosition = (s16) gGPCurrentRaceRankByPlayerId[0];
     playerHUD[PLAYER_TWO].stagingPosition = (s16) gGPCurrentRaceRankByPlayerId[1];

@@ -1593,6 +1593,36 @@ void render_texture_rectangle(s32 x, s32 y, s32 width, s32 height, s32 s, s32 w,
     gSPTextureRectangle(gDisplayListHead++, xl, yl, xh2, yh2, G_TX_RENDERTILE, s << 5, (w << 5), 1 << 10, 1 << 10);
 }
 
+// Side-by-side HUD placement. While a player's element is drawn, its x positions are
+// given within a 160-wide half and mapped onto that player's half, anchored to the
+// half's left or right edge so both halves stay identical at any window width.
+static s32 sSideBySideHudPlayer = -1;
+static s32 sSideBySideHudRight = 0;
+
+void side_by_side_hud_begin(s32 playerId, s32 rightSide) {
+    if (gScreenModeSelection != SCREEN_MODE_2P_SPLITSCREEN_VERTICAL || playerId < PLAYER_ONE ||
+        playerId > PLAYER_TWO) {
+        return;
+    }
+    sSideBySideHudPlayer = playerId;
+    sSideBySideHudRight = rightSide;
+}
+
+void side_by_side_hud_end(void) {
+    sSideBySideHudPlayer = -1;
+}
+
+static s32 side_by_side_hud_active(void) {
+    return sSideBySideHudPlayer >= 0 && gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL;
+}
+
+static s32 side_by_side_hud_x(s32 x) {
+    const s32 half = SCREEN_WIDTH / 2;
+    const s32 left = OTRGetRectDimensionFromLeftEdge(0);
+    const s32 base = sSideBySideHudPlayer == PLAYER_ONE ? left : half;
+    return sSideBySideHudRight ? base + (half - left) - (half - x) : base + x;
+}
+
 /**
  * Renders
  *
@@ -1617,6 +1647,18 @@ void render_texture_rectangle_wide(s32 x, s32 y, s32 width, s32 height, s32 arg4
 
     s32 coordX = 0;
     s32 coordX2 = 0;
+
+    if (side_by_side_hud_active()) {
+        coordX = side_by_side_hud_x(xl) * 4;
+        if (arg6 == 0) {
+            gSPWideTextureRectangle(gDisplayListHead++, coordX, yl, side_by_side_hud_x(xh) * 4, yh, G_TX_RENDERTILE,
+                                    arg4 << 5, (arg5 << 5), 4 << 10, 1 << 10);
+        } else {
+            gSPWideTextureRectangle(gDisplayListHead++, coordX, yl, side_by_side_hud_x(xh2) * 4, yh2, G_TX_RENDERTILE,
+                                    arg4 << 5, (arg5 << 5), 1 << 10, 1 << 10);
+        }
+        return;
+    }
 
     if (arg6 == 0) {
         switch (gScreenModeSelection) {
@@ -2415,6 +2457,17 @@ void draw_item_window(s32 playerId) {
     object = &gObjectList[objectIndex];
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
+        if (side_by_side_hud_active()) {
+            // Same 40x32 roulette as func_8004E4CC, placed in this player's half.
+            const s32 left = side_by_side_hud_x(temp_v0->slideItemBoxX + temp_v0->itemBoxX - 20);
+            const s32 top = temp_v0->slideItemBoxY + temp_v0->itemBoxY - 16;
+            gSPDisplayList(gDisplayListHead++, D_0D007CB8);
+            func_8004B05C((u8*) object->activeTLUT);
+            rsp_load_texture((u8*) object->activeTexture, 40, 32);
+            gSPWideTextureRectangle(gDisplayListHead++, left * 4, top * 4, (left + 40) * 4, (top + 32) * 4,
+                                    G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+            return;
+        }
         func_8004E4CC(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY,
                       (u8*) object->activeTLUT, (u8*) object->activeTexture);
     }
@@ -2473,10 +2526,8 @@ static s32 race_place_green(s32 rank) {
 static void draw_player_place(s32 playerId, s32 green, u8* texture) {
     const s32 x = playerHUD[playerId].rankX + playerHUD[playerId].slideRankX;
     const s32 y = playerHUD[playerId].rankY + playerHUD[playerId].slideRankY;
-    if (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL && playerId == PLAYER_TWO) {
-        // Player two's view starts at the centre divider, so keep the place beside it
-        // instead of pinning it to the widescreen window's right edge.
-        func_80042330_unchanged(x, y, 0U, playerHUD[playerId].rankScaling);
+    if (side_by_side_hud_active()) {
+        func_80042330_unchanged(side_by_side_hud_x(x), y, 0U, playerHUD[playerId].rankScaling);
         gSPDisplayList(gDisplayListHead++, D_0D007A60);
         func_8004B414(0x000000FF, green, 0, 0x000000FF);
         func_80049970(texture, D_0D0068F0, 0x00000080, 0x00000040, 0x00000080, 0x00000040);
@@ -2676,7 +2727,9 @@ static s32 minimap_alpha(void) {
 }
 
 static bool native_minimap_customized(void) {
-    return minimap_size_multiplier() != 1.0f || minimap_alpha() != 255;
+    // Side-by-side shares one map at the screen centre, which only the scaled renderer can place.
+    return minimap_size_multiplier() != 1.0f || minimap_alpha() != 255 ||
+           gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL;
 }
 
 static void draw_scaled_minimap(s32 viewer, s32 count, const s32* order, s32 x, s32 y,
@@ -2689,11 +2742,15 @@ void func_8004EE54(s32 playerId) {
         s32 order[NUM_RACERS];
         for (s32 player = 0; player < NUM_RACERS; ++player) order[player] = player;
         s32 centerX;
+        s32 centerY = map->Pos[playerId].Y;
         if (gScreenModeSelection == SCREEN_MODE_3P_4P_SPLITSCREEN) {
             centerX = gPlayerCount == 3 ?
                 ((OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - SCREEN_WIDTH) / 2) + 240 : 160;
+        } else if (gScreenModeSelection == SCREEN_MODE_2P_SPLITSCREEN_VERTICAL) {
+            centerX = SCREEN_WIDTH / 2;
+            centerY = SCREEN_HEIGHT / 2;
         } else centerX = OTRGetDimensionFromRightEdge(map->Pos[playerId].X);
-        draw_scaled_minimap(playerId, LocalMP_RacerCount(), order, centerX, map->Pos[playerId].Y,
+        draw_scaled_minimap(playerId, LocalMP_RacerCount(), order, centerX, centerY,
                             map->Width, map->Height, true);
         return;
     }

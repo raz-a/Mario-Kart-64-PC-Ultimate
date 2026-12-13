@@ -289,7 +289,8 @@ void func_802A4300(void) {
 
     switch (gActiveScreenMode) {
         case SCREEN_MODE_2P_SPLITSCREEN_VERTICAL:
-            gDPFillRectangle(gDisplayListHead++, 157, 0, 159, 239);
+            // Fill rectangles include their lower-right pixel: 158-161 straddles the 160 split.
+            gDPFillRectangle(gDisplayListHead++, 158, 0, 161, 239);
             break;
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
             // Integer Rect getter: the float getter's negative result through

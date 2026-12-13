@@ -257,6 +257,8 @@ void func_8004E59C(s32, s32, s32, u8*, u8*);
 void func_8004E5D8(s32, s32, u8*, u8*);
 void func_8004E604(s32, s32, u8*, u8*);
 void draw_item_window(s32);
+void side_by_side_hud_begin(s32 playerId, s32 rightSide);
+void side_by_side_hud_end(void);
 void func_8004E6C4(s32);
 void draw_simplified_lap_count(s32);
 void func_8004E800(s32);

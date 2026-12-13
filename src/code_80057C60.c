@@ -787,8 +787,12 @@ void func_800590D4(void) {
                     }
                     break;
                 case 2:
+                    side_by_side_hud_begin(PLAYER_ONE, 0);
                     func_8004E800(PLAYER_ONE);
+                    side_by_side_hud_end();
+                    side_by_side_hud_begin(PLAYER_TWO, 0);
                     func_8004E800(PLAYER_TWO);
+                    side_by_side_hud_end();
                     break;
                 case 3:
                     func_8004E998(PLAYER_ONE);
@@ -881,10 +885,14 @@ void render_hud_2p_horizontal_player_two(void) {
 
 void draw_simplified_hud(s32 playerId) {
     if ((gModeSelection != BATTLE) && (D_80165800[playerId] == 0) && (gIsHUDVisible != 0)) {
+        side_by_side_hud_begin(playerId, 1);
         render_hud_timer(playerId);
         draw_simplified_lap_count(playerId);
+        side_by_side_hud_end();
     }
+    side_by_side_hud_begin(playerId, 0);
     draw_item_window(playerId);
+    side_by_side_hud_end();
 }
 
 void func_800594F0(void) {
