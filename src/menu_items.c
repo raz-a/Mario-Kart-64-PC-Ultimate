@@ -5602,6 +5602,23 @@ void func_8009CA6C(s32 arg0) {
     }
 }
 
+static s32 tow_fade_uses_horizontal_half(s32 screen) {
+    return gActiveScreenMode == SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL && screen >= 0 && screen < 2;
+}
+
+// Keeps a 2P horizontal tow fade inside its own half, scissoring it so it cannot cover the other view.
+static Gfx* draw_tow_fade_horizontal_half(Gfx* displayListHead, s32 screen, u32 red, u32 green, u32 blue,
+                                          u32 alpha) {
+    s32 top = screen * (SCREEN_HEIGHT / 2);
+    s32 bottom = top + (SCREEN_HEIGHT / 2);
+
+    gDPPipeSync(displayListHead++);
+    gDPSetScissor(displayListHead++, G_SC_NON_INTERLACE, 0, top, SCREEN_WIDTH, bottom);
+    displayListHead = draw_box_wide(displayListHead, 0, top, SCREEN_WIDTH, bottom, red, green, blue, alpha);
+    gDPSetScissor(displayListHead++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    return displayListHead;
+}
+
 // Lakitu tow transition out of black
 void draw_fade_in(s32 arg0, s32 arg1, s32 arg2) {
     RGBA16* color;
@@ -5635,7 +5652,11 @@ void draw_fade_in(s32 arg0, s32 arg1, s32 arg2) {
     }
     color = &D_800E7AE8[arg2];
 
-    switch (gScreenModeSelection) {
+    if (tow_fade_uses_horizontal_half(arg0)) {
+        gDisplayListHead = draw_tow_fade_horizontal_half(
+            gDisplayListHead, arg0, color->red, color->green, color->blue,
+            0xFF - (gCurrentTransitionTime[arg0] * 0xFF / gTransitionDuration[arg0]));
+    } else switch (gScreenModeSelection) {
         case SCREEN_MODE_1P:
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
             gDisplayListHead = draw_box_wide(gDisplayListHead, x - (w / 2), y - (h / 2), (w / 2) + x, (h / 2) + y,
@@ -6088,7 +6109,10 @@ void func_8009D77C(s32 arg0, s32 arg1, s32 arg2) {
     someMath1 = temp_t8;
     someMath1 += var_t4;
 
-    switch (gScreenModeSelection) {
+    if (tow_fade_uses_horizontal_half(arg0)) {
+        gDisplayListHead = draw_tow_fade_horizontal_half(gDisplayListHead, arg0, temp_v0_2->red, temp_v0_2->green,
+                                                         temp_v0_2->blue, var_t2);
+    } else switch (gScreenModeSelection) {
         case SCREEN_MODE_1P:
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
             gDisplayListHead = draw_box_wide(gDisplayListHead, var_t3 - temp_v1, var_t4 - temp_t8, someMath0, someMath1,
@@ -6170,7 +6194,9 @@ void func_8009D998(s32 arg0) {
     someMath1 = temp_v1;
     someMath1 += var_t1;
 
-    switch (gScreenModeSelection) {
+    if (tow_fade_uses_horizontal_half(arg0)) {
+        gDisplayListHead = draw_tow_fade_horizontal_half(gDisplayListHead, arg0, 0, 0, 0, 0xFF);
+    } else switch (gScreenModeSelection) {
         case SCREEN_MODE_1P:
         case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
             gDisplayListHead = draw_box_wide(gDisplayListHead, var_t0 - temp_v0, var_t1 - temp_v1, someMath0, someMath1,
