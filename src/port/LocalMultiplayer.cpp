@@ -57,6 +57,7 @@ MenuItem pauseCursor{};
 int battleResultChoice = 0;
 MenuItem battleResultCursor{};
 bool raceResultStandings = false;
+bool raceResultRecords = false;
 int raceResultChoice = 0;
 MenuItem raceResultCursor{};
 int battleSetupRequest = 0; // Deferred until the native main menu has initialized.
@@ -1906,6 +1907,7 @@ extern "C" void LocalMP_ResetRace(void) {
     results = paused = false;
     gIsGamePaused = 0;
     raceResultStandings = false;
+    raceResultRecords = false;
     raceResultChoice = 0;
     raceResultCursor = {};
     raceResultCursor.paramf = 1.5f;
@@ -2036,11 +2038,19 @@ extern "C" void LocalMP_OnInput(void) {
             play_sound2(SOUND_MENU_CURSOR_MOVE);
         }
         if (mode == 0 && (input & (L_JPAD | R_JPAD | L_CBUTTONS | R_CBUTTONS))) {
-            raceResultStandings = !raceResultStandings;
+            if (challengeFailed) {
+                // A failed challenge cycles results -> points -> records.
+                const int page = raceResultRecords ? 2 : raceResultStandings ? 1 : 0;
+                const int next = (page + ((input & (R_JPAD | R_CBUTTONS)) ? 1 : 2)) % 3;
+                raceResultStandings = next == 1;
+                raceResultRecords = next == 2;
+            } else {
+                raceResultStandings = !raceResultStandings;
+            }
             play_sound2(SOUND_MENU_CURSOR_MOVE);
         } else if (input & B_BUTTON) {
-            if (mode == 0 && raceResultStandings) {
-                raceResultStandings = false;
+            if (mode == 0 && (raceResultStandings || raceResultRecords)) {
+                raceResultStandings = raceResultRecords = false;
                 play_sound2(SOUND_MENU_GO_BACK);
             } else {
                 raceResultChoice = 1;
@@ -2273,7 +2283,8 @@ extern "C" void LocalMP_DrawRaceResults(void) {
                               raceInCup + 1, SessionRaceCount(),
                               CupComplete(), raceResultChoice, engineClass, &raceResultCursor,
                               mode == 0 && allCups ? SessionCupName() : GetCupName(),
-                              mode == 0 && challenge ? (challengeFailed ? 2 : 1) : 0);
+                              mode == 0 && challenge ? (challengeFailed ? 2 : 1) : 0,
+                              mode == 0 && challengeFailed && raceResultRecords);
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F48);
 }
 
@@ -2412,6 +2423,11 @@ extern "C" int LocalMP_FinishTick(void) {
         gPlayerWinningIndex = order[BestHumanRank(order)];
         challengeFailed = mode == 0 && challenge && !ChallengeMet();
         if (challengeFailed) SPDLOG_INFO("GP challenge failed: humans must take the top {} places", participants);
+        if (mode == 0 && challenge && (challengeFailed || CupComplete())) {
+            int cup, position;
+            SessionRaceLocation(raceInCup, cup, position);
+            ChallengeRecords_RecordRun(participants, racers, engineClass, allCups, cup, position, !challengeFailed);
+        }
         if (CupComplete() && !allCups && !challengeFailed && selectedCup < 4 &&
             engineClass >= CC_50 && engineClass <= CC_EXTRA) {
             // Same trophy persistence as a native cup, without character-ID lookup.

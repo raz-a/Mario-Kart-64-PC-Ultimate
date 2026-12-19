@@ -155,6 +155,7 @@ void set_next_course(void) {
                 D_800DC544++;
                 gGotoMode = RACING;
             } else {
+                GrandPrix_RecordVanillaChallengeRun(1);
                 gGotoMode = ENDING;
             }
         } else {

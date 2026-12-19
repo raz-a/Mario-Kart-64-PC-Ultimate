@@ -1669,6 +1669,10 @@ void func_80092500(void) {
 }
 
 void func_80092564(void) {
+    // Not qualifying opens Retry/Quit; in a challenge GP that ends the run as a wipe-out.
+    if (GrandPrix_VanillaChallenge() && !GrandPrix_VanillaChallengeMet()) {
+        GrandPrix_RecordVanillaChallengeRun(0);
+    }
     add_menu_item(MENU_ITEM_TYPE_0AC, 0, 0, MENU_ITEM_PRIORITY_0);
     func_8005D18C();
     func_8001968C();
@@ -4787,7 +4791,7 @@ void draw_expanded_character_select(const s32* characters, const u8* ready, s32 
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
                                 s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
-                                const char* cupName, s32 challengeState) {
+                                const char* cupName, s32 challengeState, s32 recordsPage) {
     const s32 columns = count > 8 ? 2 : 1;
     const s32 rowsPerColumn = (count + columns - 1) / columns;
     const f32 scale = columns == 2 ? 0.43f : 0.65f;
@@ -4830,7 +4834,10 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     } else {
         print_text1_center_mode_1(160, subtitleY, CM_GetProps()->Name, 0, 0.45f, 0.45f);
     }
-    for (s32 column = 0; column < columns; ++column) {
+    if (recordsPage) {
+        draw_challenge_records(30, 172, 118, 72, 96, 10, 0.4f);
+    }
+    for (s32 column = 0; column < (recordsPage ? 0 : columns); ++column) {
         const s32 x = columns == 2 ? 12 + column * 156 : 38;
         const s32 nameX = x + (columns == 2 ? 44 : 66);
         const s32 valueX = x + (columns == 2 ? 96 : 169);
@@ -4891,8 +4898,9 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     Unk_D_800E70A0 position = {88, 199 + choice * 15, 0, 0};
     pause_menu_item_box_cursor(cursor, &position);
     set_text_color(TEXT_YELLOW);
-    print_text1_center_mode_1(160, 238, mode == 0 ?
-        "LEFT-RIGHT  RESULTS-POINTS    A SELECT    B BACK" : "A SELECT    B BACK", 0, 0.28f, 0.28f);
+    print_text1_center_mode_1(160, 238, mode != 0 ? "A SELECT    B BACK" :
+        challengeState == 2 ? "LEFT-RIGHT  RESULTS-POINTS-RECORDS    A SELECT    B BACK" :
+        "LEFT-RIGHT  RESULTS-POINTS    A SELECT    B BACK", 0, 0.28f, 0.28f);
 }
 
 static void draw_battle_texture_scaled(MenuTexture* texture, s32 x, s32 y, f32 scale) {
@@ -8420,6 +8428,48 @@ void func_800A2EB8(MenuItem* arg0) {
         D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
 }
 
+// Challenge GP records for the mode just played: wipe-outs per course in two columns of
+// eight, with completions and total runs beneath. The course the last run changed is white.
+void draw_challenge_records(s32 leftX, s32 rightX, s32 columnWidth, s32 titleY, s32 firstRowY, s32 rowSpacing,
+                            f32 scale) {
+    ChallengeRecordView view;
+    char text[64];
+    s32 i;
+    s32 x;
+    s32 y;
+
+    if (!ChallengeRecords_Last(&view)) {
+        return;
+    }
+    set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
+    print_text1_center_mode_1(160, titleY, "RECORDS", 0, scale + 0.15f, scale + 0.15f);
+    snprintf(text, sizeof(text), "%s  %s  %dP  %d RACERS", view.allCups ? "ALL CUPS" : "SINGLE CUP",
+             view.engineClass == CC_EXTRA ? "MIRROR" : D_800E76CC[view.engineClass], view.humans, view.racers);
+    set_text_color(TEXT_BLUE);
+    print_text1_center_mode_1(160, titleY + 10, text, 0, scale - 0.05f, scale - 0.05f);
+    for (i = 0; i < CHALLENGE_RECORD_COURSES; i++) {
+        x = i < 8 ? leftX : rightX;
+        y = firstRowY + (i % 8) * rowSpacing;
+        if (i == view.highlightCourse) {
+            set_text_color_rgb(0xFF, 0xFF, 0xFF);
+        } else {
+            set_text_color(TEXT_YELLOW);
+        }
+        print_text_mode_1(x, y, (char*) ChallengeRecords_CourseName(i), 0, scale, scale);
+        snprintf(text, sizeof(text), "%d", view.wipeouts[i]);
+        print_text_mode_1(x + columnWidth - (s32) (get_string_width(text) * scale), y, text, 0, scale, scale);
+    }
+    y = firstRowY + 8 * rowSpacing + 4;
+    set_text_color(TEXT_GREEN);
+    print_text_mode_1(leftX, y, "COMPLETED", 0, scale, scale);
+    snprintf(text, sizeof(text), "%d", view.completed);
+    print_text_mode_1(leftX + columnWidth - (s32) (get_string_width(text) * scale), y, text, 0, scale, scale);
+    print_text_mode_1(rightX, y, "TOTAL RUNS", 0, scale, scale);
+    snprintf(text, sizeof(text), "%d", view.totalRuns);
+    print_text_mode_1(rightX + columnWidth - (s32) (get_string_width(text) * scale), y, text, 0, scale, scale);
+    set_text_color(TEXT_YELLOW);
+}
+
 // Displayed race time in centiseconds, built from the same rounding as the results rows.
 static s32 displayed_race_centiseconds(f32 time) {
     return ((s32) (time / 60.0f)) * 6000 + ((s32) time % 60) * 100 + (s32) ((f64) time * 100.0) % 100;
@@ -9480,6 +9530,8 @@ void func_800A6154(MenuItem* arg0) {
         // Missing the challenge lands here; show a rainbow banner above the options.
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
         print_text1_center_mode_1(160, 92, "TOO BAD! BACK TO LUGS!", 0, 0.8f, 0.8f);
+        // Records flank the Retry/Quit options: the first eight courses left, the rest right.
+        draw_challenge_records(8, 206, 106, 110, 134, 11, 0.4f);
     }
     if (arg0->param2 > 0) {
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x0000013F, arg0->param2);

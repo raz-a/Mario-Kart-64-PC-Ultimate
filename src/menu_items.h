@@ -365,6 +365,8 @@ s32 get_string_width(char*);
 void set_text_color(s32);
 void set_text_color_rgb(u8, u8, u8);
 void draw_challenge_time_delta(s32 column, s32 row, s32 deltaCentiseconds, f32 scale);
+void draw_challenge_records(s32 leftX, s32 rightX, s32 columnWidth, s32 titleY, s32 firstRowY, s32 rowSpacing,
+                            f32 scale);
 void func_800930E4(s32, s32, char*);
 void print_text0(s32, s32, char*, s32, f32, f32, s32);
 void print_text0_wide_right(s32 column, s32 row, char* text, s32 tracking, f32 scaleX, f32 scaleY, s32 mode);
@@ -464,7 +466,7 @@ typedef struct {
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
                                 s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
-                                const char* cupName, s32 challengeState);
+                                const char* cupName, s32 challengeState, s32 recordsPage);
 void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage, s32 engineClass);
 void draw_all_cups_overlay(s32 selecting);
 void draw_all_cups_arrow(void);

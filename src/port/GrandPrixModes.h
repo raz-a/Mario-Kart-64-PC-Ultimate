@@ -31,6 +31,32 @@ int GrandPrix_AdvanceVanillaAllCups(void);
 // Rewinds a challenge GP to its first race with cleared points; returns 0 when not in one.
 int GrandPrix_RestartVanillaChallenge(void);
 
+#define CHALLENGE_RECORD_COURSES 16
+
+// Per-mode challenge records, saved to challenge_records.json next to the executable.
+// Each human count, racer count, engine class (Extra = mirror) and All Cups/single cup
+// combination keeps its own wipe-out counts per course, completions and total runs.
+typedef struct {
+    int wipeouts[CHALLENGE_RECORD_COURSES];
+    int completed;
+    int totalRuns;
+    int highlightCourse; // Course whose count the last run changed, or -1.
+    int humans;
+    int racers;
+    int engineClass;
+    int allCups;
+} ChallengeRecordView;
+
+// Records a finished challenge run. A wipe-out (completed == 0) counts against the course
+// at cup/position when it is one of the 16 original courses.
+void ChallengeRecords_RecordRun(int humans, int racers, int engineClass, int allCups, int cup, int position,
+                                int completed);
+// The record set changed by the most recent run; returns 0 before any run is recorded.
+int ChallengeRecords_Last(ChallengeRecordView* view);
+const char* ChallengeRecords_CourseName(int course);
+// Vanilla GP hooks: record the current challenge session's wipe-out or completion.
+void GrandPrix_RecordVanillaChallengeRun(int completed);
+
 #ifdef __cplusplus
 }
 #endif
