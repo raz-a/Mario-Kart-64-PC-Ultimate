@@ -2046,8 +2046,24 @@ s32 get_string_width(char* buffer) {
     return stringWidth;
 }
 
+#define TEXT_RGB_QUADS 1024
+static s32 sTextRGBEnabled = 0;
+static u8 sTextRGB[3];
+static Vtx sTextRGBVtx[TEXT_RGB_QUADS * 4];
+static u32 sTextRGBVtxNext = 0;
+
 void set_text_color(s32 arg0) {
     gTextColor = arg0;
+    sTextRGBEnabled = 0;
+}
+
+// Draws following text in a solid colour until the next set_text_color call.
+void set_text_color_rgb(u8 red, u8 green, u8 blue) {
+    gTextColor = TEXT_BLUE;
+    sTextRGBEnabled = 1;
+    sTextRGB[0] = red;
+    sTextRGB[1] = green;
+    sTextRGB[2] = blue;
 }
 
 UNUSED void func_800930E4(s32 arg0, s32 arg1, char* arg2) {
@@ -2962,6 +2978,24 @@ Gfx* draw_flash_select_case_fast(Gfx* displayListHead, s32 ulx, s32 uly, s32 lrx
 Gfx* func_800959F8(Gfx* displayListHead, Vtx* arg1) {
     s32 index;
     gSPClearGeometryMode(displayListHead++, G_ZBUFFER);
+#ifdef AVOID_UB
+    if (sTextRGBEnabled) {
+        // Copy the glyph quad and tint it with the override colour. Old ring slots
+        // belong to display lists that have already been submitted.
+        Vtx* source = (Vtx*) LOAD_ASSET(arg1);
+        Vtx* quad = &sTextRGBVtx[(sTextRGBVtxNext++ % TEXT_RGB_QUADS) * 4];
+        for (s32 i = 0; i < 4; i++) {
+            quad[i] = source[i];
+            quad[i].v.cn[0] = sTextRGB[0];
+            quad[i].v.cn[1] = sTextRGB[1];
+            quad[i].v.cn[2] = sTextRGB[2];
+        }
+        gSPVertex(displayListHead++, (uintptr_t) quad, 4, 0);
+        gSPDisplayList(displayListHead++, common_rectangle_display);
+        gSPSetGeometryMode(displayListHead++, G_ZBUFFER);
+        return displayListHead;
+    }
+#endif
     if ((s32) gTextColor < TEXT_BLUE_GREEN_RED_CYCLE_1) {
         index = gTextColor;
     } else {
@@ -4766,6 +4800,16 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     const s32 rowSpacing = failed ? 13 : 15;
     bool estimated = false;
     char text[64];
+    // Challenge race rankings compare each human with the first CPU to finish.
+    s32 firstCpuCentiseconds = -1;
+    if (challengeState != 0 && mode == 0 && !standings) {
+        for (s32 i = 0; i < count; ++i) {
+            if (rows[i].player >= humans && rows[i].finished && isfinite(rows[i].time) && rows[i].time >= 0) {
+                firstCpuCentiseconds = (s32)(rows[i].time * 100.0f);
+                break;
+            }
+        }
+    }
     // Use the native ranking typography and full-screen shading over the
     // winning human's camera, rather than a desktop window over split screens.
     gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 319, 239, 0, 0, 0, 130);
@@ -4819,6 +4863,12 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
                 estimated |= result->estimated != 0;
             }
             print_text_mode_1(valueX, y, text, -1, scale, scale);
+            if (firstCpuCentiseconds >= 0 && result->player < humans && result->finished &&
+                isfinite(result->time) && result->time >= 0) {
+                const s32 deltaX = valueX + (s32)((get_string_width(text) - (s32) strlen(text)) * scale) + 3;
+                draw_challenge_time_delta(deltaX, y + 1, (s32)(result->time * 100.0f) - firstCpuCentiseconds,
+                                          columns == 2 ? 0.33f : 0.45f);
+            }
         }
     }
     set_text_color(TEXT_YELLOW);
@@ -8355,7 +8405,9 @@ void func_800A2EB8(MenuItem* arg0) {
             var_a0 = TEXT_YELLOW;
         }
         set_text_color(var_a0);
-        func_800A32B4(0xBE - arg0->column, arg0->row + (0x10 * var_s2) + 0x5A, sp70[var_s2], var_s2);
+        // Challenge deltas extend each row, so the lower column moves left to stay on screen.
+        func_800A32B4((GrandPrix_VanillaChallenge() ? 0xAE : 0xBE) - arg0->column,
+                      arg0->row + (0x10 * var_s2) + 0x5A, sp70[var_s2], var_s2);
     }
     set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
     temp_s0 = (s32) (((f32) (get_string_width(GetCupName()) + 8) * 0.6f) /
@@ -8368,6 +8420,55 @@ void func_800A2EB8(MenuItem* arg0) {
         D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
 }
 
+// Displayed race time in centiseconds, built from the same rounding as the results rows.
+static s32 displayed_race_centiseconds(f32 time) {
+    return ((s32) (time / 60.0f)) * 6000 + ((s32) time % 60) * 100 + (s32) ((f64) time * 100.0) % 100;
+}
+
+// Challenge GP: a human's gap to the first CPU, coloured by how far ahead they were.
+void draw_challenge_time_delta(s32 column, s32 row, s32 deltaCentiseconds, f32 scale) {
+    char text[16];
+    s32 magnitude = deltaCentiseconds < 0 ? -deltaCentiseconds : deltaCentiseconds;
+
+    snprintf(text, sizeof(text), "%c%d.%02d", deltaCentiseconds > 0 ? '+' : '-', magnitude / 100, magnitude % 100);
+    if (deltaCentiseconds <= -150) {
+        set_text_color_rgb(0x00, 0xFF, 0xFF);
+    } else if (deltaCentiseconds <= -75) {
+        set_text_color_rgb(0x30, 0xFF, 0x30);
+    } else if (deltaCentiseconds <= -38) {
+        set_text_color_rgb(0xFF, 0xFF, 0x00);
+    } else if (deltaCentiseconds <= -18) {
+        set_text_color_rgb(0xFF, 0x90, 0x00);
+    } else if (deltaCentiseconds < 0) {
+        set_text_color_rgb(0xFF, 0x20, 0x20);
+    } else if (deltaCentiseconds == 0 && (gGlobalTimer / 3) % 2) {
+        // An exact tie flashes cyan and white (the race logic ticks at 30 Hz).
+        set_text_color_rgb(0x00, 0xFF, 0xFF);
+    } else {
+        set_text_color_rgb(0xFF, 0xFF, 0xFF);
+    }
+    print_text_mode_1(column, row, text, 0, scale, scale);
+    set_text_color(TEXT_YELLOW);
+}
+
+// Vanilla challenge results: the gap for the human at this rank, or no value when no CPU raced.
+static s32 vanilla_challenge_delta(s32 rank, s32* delta) {
+    s32 cpuRank;
+
+    if (!GrandPrix_VanillaChallenge() || gGPCurrentRacePlayerIdByRank[rank] >= gPlayerCount) {
+        return 0;
+    }
+    for (cpuRank = 0; cpuRank < NUM_PLAYERS; cpuRank++) {
+        if (gGPCurrentRacePlayerIdByRank[cpuRank] >= gPlayerCount) {
+            *delta = displayed_race_centiseconds(gTimePlayerLastTouchedFinishLine[gGPCurrentRacePlayerIdByRank[rank]]) -
+                     displayed_race_centiseconds(
+                         gTimePlayerLastTouchedFinishLine[gGPCurrentRacePlayerIdByRank[cpuRank]]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void func_800A32B4(s32 arg0, s32 arg1, s32 characterId, s32 rank) {
     UNUSED s32 stackPadding0;
     f32 sp50;
@@ -8376,6 +8477,8 @@ void func_800A32B4(s32 arg0, s32 arg1, s32 characterId, s32 rank) {
     UNUSED s32 stackPadding3;
     UNUSED s32 stackPadding4;
     char sp3C[4];
+    s32 delta;
+    s32 textColor = gTextColor;
 
     sp50 = gTimePlayerLastTouchedFinishLine[gGPCurrentRacePlayerIdByRank[rank]];
     convert_number_to_ascii(rank + 1, sp3C);
@@ -8391,6 +8494,10 @@ void func_800A32B4(s32 arg0, s32 arg1, s32 characterId, s32 rank) {
     convert_number_to_ascii((s32) ((f64) sp50 * 100.0) % 100, sp3C);
     print_text_mode_1(arg0 + 0x62, arg1, "\"", 0, 0.7f, 0.7f);
     func_800939C8(arg0 + 0x6A, arg1, sp3C, 0, 0.7f, 0.7f);
+    if (vanilla_challenge_delta(rank, &delta)) {
+        draw_challenge_time_delta(arg0 + 0x7B, arg1 + 1, delta, 0.45f);
+        set_text_color(textColor);
+    }
 }
 
 void func_800A34A8(MenuItem* arg0) {

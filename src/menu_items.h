@@ -363,6 +363,8 @@ s32 func_80092E1C(char*);
 s32 func_80092EE4(char*);
 s32 get_string_width(char*);
 void set_text_color(s32);
+void set_text_color_rgb(u8, u8, u8);
+void draw_challenge_time_delta(s32 column, s32 row, s32 deltaCentiseconds, f32 scale);
 void func_800930E4(s32, s32, char*);
 void print_text0(s32, s32, char*, s32, f32, f32, s32);
 void print_text0_wide_right(s32 column, s32 row, char* text, s32 tracking, f32 scaleX, f32 scaleY, s32 mode);
