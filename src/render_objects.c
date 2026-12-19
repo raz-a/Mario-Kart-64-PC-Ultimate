@@ -3557,6 +3557,14 @@ void func_80050E34(s32 playerId, s32 arg1) {
         portraitY = spC4 + spCC;
         digitX = spD0 + (spB8 ? 0x26 : 0x1B);
         digitY = (spC4 + spCC) + 4;
+        if (gScreenModeSelection == SCREEN_MODE_3P_4P_SPLITSCREEN) {
+            // The 3P/4P strip crosses the whole window, so stretch it over the widescreen UI width.
+            const f32 uiLeft = OTRGetDimensionFromLeftEdge(0);
+            const f32 uiWidth = OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - uiLeft;
+            const s32 offset = digitX - portraitX;
+            portraitX = (s32) (uiLeft + portraitX * uiWidth / SCREEN_WIDTH);
+            digitX = portraitX + offset;
+        }
     }
 
     FrameInterpolation_RecordOpenChild("progress_portraits", TAG_PORTRAITS( ((playerId & 0xF) << 8) |  ((characterId & 0x7) << 5) | (objectIndex & 0x1F) ));
