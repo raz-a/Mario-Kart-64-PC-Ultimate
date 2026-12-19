@@ -4788,6 +4788,11 @@ void draw_expanded_character_select(const s32* characters, const u8* ready, s32 
     func_80099AEC();
 }
 
+// Expanded results print race times from these centiseconds; challenge gaps use the same value.
+static s32 expanded_displayed_centiseconds(f32 time) {
+    return (s32) (time * 100.0f);
+}
+
 void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s32 humans,
                                 s32 mode, s32 standings, s32 round, s32 totalRounds,
                                 s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor,
@@ -4809,7 +4814,7 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     if (challengeState != 0 && mode == 0 && !standings) {
         for (s32 i = 0; i < count; ++i) {
             if (rows[i].player >= humans && rows[i].finished && isfinite(rows[i].time) && rows[i].time >= 0) {
-                firstCpuCentiseconds = (s32)(rows[i].time * 100.0f);
+                firstCpuCentiseconds = expanded_displayed_centiseconds(rows[i].time);
                 break;
             }
         }
@@ -4864,7 +4869,7 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
             } else if (!result->finished || !isfinite(result->time) || result->time < 0) {
                 snprintf(text, sizeof(text), "DNF");
             } else {
-                const s32 centiseconds = (s32)(result->time * 100.0f);
+                const s32 centiseconds = expanded_displayed_centiseconds(result->time);
                 snprintf(text, sizeof(text), "%02d'%02d\"%02d%s", centiseconds / 6000,
                          (centiseconds / 100) % 60, centiseconds % 100, result->estimated ? "*" : "");
                 estimated |= result->estimated != 0;
@@ -4873,7 +4878,8 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
             if (firstCpuCentiseconds >= 0 && result->player < humans && result->finished &&
                 isfinite(result->time) && result->time >= 0) {
                 const s32 deltaX = valueX + (s32)((get_string_width(text) - (s32) strlen(text)) * scale) + 3;
-                draw_challenge_time_delta(deltaX, y + 1, (s32)(result->time * 100.0f) - firstCpuCentiseconds,
+                draw_challenge_time_delta(deltaX, y + 1,
+                                          expanded_displayed_centiseconds(result->time) - firstCpuCentiseconds,
                                           columns == 2 ? 0.33f : 0.45f);
             }
         }
