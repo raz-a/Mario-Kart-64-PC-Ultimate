@@ -9512,16 +9512,22 @@ void func_800A6154(MenuItem* arg0) {
     UNUSED s32 stackPadding3;
     s32 var_s0;
     s32 var_s1;
+    // The challenge records fill the screen, so its letterbox bars sit beneath the text.
+    const s32 barsUnderText = GrandPrix_VanillaChallenge();
 
+    gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 0x0000013F, 0x000000EF, 0, 0, 0,
+                                     arg0->state == 0 ? arg0->param1 : 0x00000064);
+    if (barsUnderText && arg0->param2 > 0) {
+        gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x0000013F, arg0->param2);
+        gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param2, 0x0000013F, 0x000000EF);
+    }
     if (arg0->state == 0) {
-        gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 0x0000013F, 0x000000EF, 0, 0, 0, arg0->param1);
         set_text_color(3);
         gDPSetPrimColor(gDisplayListHead++, 0, 0, 0x00, 0x00, 0x00, (arg0->param1 * 0xFF) / 100);
         for (var_s1 = 0, var_s0 = 0x96; var_s0 < 0xBE; var_s1++, var_s0 += 0x14) {
             print_text_mode_2(0x0000008C, var_s0, gTextPauseButton[(var_s1 * 3) + 1], 0, 1.0f, 1.0f);
         }
     } else {
-        gDisplayListHead = draw_box_wide(gDisplayListHead, 0, 0, 0x0000013F, 0x000000EF, 0, 0, 0, 0x00000064);
         for (var_s1 = 0, var_s0 = 0x96; var_s1 < 2; var_s1++, var_s0 += 0x14) {
             text_rainbow_effect(arg0->state - 0xB, var_s1, TEXT_YELLOW);
             print_text_mode_1(0x0000008C, var_s0, gTextPauseButton[(var_s1 * 3) + 1], 0, 1.0f, 1.0f);
@@ -9539,7 +9545,7 @@ void func_800A6154(MenuItem* arg0) {
         // Records flank the Retry/Quit options: the first eight courses left, the rest right.
         draw_challenge_records(8, 206, 106, 110, 134, 11, 0.4f);
     }
-    if (arg0->param2 > 0) {
+    if (!barsUnderText && arg0->param2 > 0) {
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x0000013F, arg0->param2);
         gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param2, 0x0000013F, 0x000000EF);
     }
